@@ -32,7 +32,19 @@ commit ساخته و آزموده‌شده: `dfa72b0edeaec5983c89798bec46b3b5a79
 
 - APK نسخهٔ ARM روی هیچ دستگاهی اجرا نشده؛ emulator فقط x86_64 بود.
 - گوشی واقعی، گوشی واقعی ۲ گیگابایتی و TalkBack روشن. فقط درخت دسترس‌پذیری خوانده شده است.
-- workflow مخزن هرگز روی GitHub اجرا نشده است.
+
+## پس از اصلاح یافته‌های بازبینی
+
+commit: `b9f29958028f64702da28d948dcacce03b2def04`، [CI سبز](https://github.com/mojtabakhalilnejad/decision-story-engine/actions/runs/52790513704).
+
+| آزمون | نتیجه |
+|---|---|
+| `story_engine`، `story_player`، `apps/prototype` | ۱۰۲، ۳۹ و ۵، همه موفق |
+| `tool/test_new_game.py` | ۱۹ از ۱۹ |
+| emulator API 24: پایان بازی، Back و بازکردن، بستن اجباری و ادامه | موفق، بدون crash |
+| SHA-256 نسخهٔ ARM، ‏14705764 بایت | `f85d8c42f740bef99adc2590a3d8f3e18bdd19a60e6206fc40c0b5c49e1389e7` |
+
+لمس دوتایی و ذخیرهٔ کند فقط در تست خودکار آزموده شده‌اند. API 27 برای این commit اجرا نشده است.
 
 ## شناسایی یک APK
 
