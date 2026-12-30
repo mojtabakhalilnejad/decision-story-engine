@@ -102,5 +102,8 @@ class _PrototypeAppState extends State<PrototypeApp> {
             StoryPlayerScreen(controller: game, skin: _skins[_skin]),
       ),
     );
+    // Opening the story again must read the last step, not an older one.
+    await game.flush();
+    game.dispose();
   }
 }
