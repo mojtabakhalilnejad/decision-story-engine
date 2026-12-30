@@ -11,7 +11,7 @@
 | `packages/story_engine` | موتور و validator، ‏Dart خالص |
 | `packages/story_player` | رابط RTL و پوستهٔ قابل تعویض، Flutter |
 | `apps/prototype` | برنامهٔ نمونهٔ اندروید و بسته‌های ساختگی |
-| `docs` | [قرارداد داده](docs/data-contract.md)، [معماری تهدید](docs/threat-model.md)، [نقشهٔ راه](docs/roadmap.md) و [ADRها](docs/adr) |
+| `docs` | [قرارداد داده](docs/data-contract.md)، [معماری تهدید](docs/threat-model.md)، [نقشهٔ راه](docs/roadmap.md)، [ثبت آزمون](docs/test-record.md) و [ADRها](docs/adr) |
 | `tool/check_public.py` | جلوگیری از ورود محتوای خصوصی |
 
 ## اجرا
