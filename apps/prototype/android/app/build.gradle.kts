@@ -27,6 +27,12 @@ android {
         versionName = flutter.versionName
     }
 
+    packaging {
+        // Compress native libraries so one APK for both ARM ABIs stays under 20 MB.
+        // The cost: Android unpacks them at install, so the installed app is larger.
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             // Prototype only: signed with the local debug key. A real release needs its
