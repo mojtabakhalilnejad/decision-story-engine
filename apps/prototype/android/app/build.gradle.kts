@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "ir.example.dse.dse_prototype"
+    namespace = "ir.example.dse_prototype"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,11 +15,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "ir.example.dse.dse_prototype"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        applicationId = "ir.example.dse_prototype"
+        // Android 7.0: the oldest version this engine supports.
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -31,8 +29,8 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Prototype only: signed with the local debug key. A real release needs its
+            // own key, kept outside this repository.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

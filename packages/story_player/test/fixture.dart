@@ -1,0 +1,214 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:story_engine/story_engine.dart';
+import 'package:story_player/story_player.dart';
+
+/// Never allowed to reach the screen.
+const secretWords = ['hidden_owner', 'north_side', 'south_side', 'mystery'];
+
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+);
+
+MediaEntry _image(String id, MediaKind kind, String alt) => MediaEntry(
+  id: id,
+  kind: kind,
+  path: 'media/$id.png',
+  alt: alt,
+  bytes: _png.length,
+  sha256: '',
+  width: 1,
+  height: 1,
+);
+
+const _northSide = TruthTest('hidden_owner', CompareOp.eq, 'north_side');
+
+/// Two decisions, a relationship, a clue, a locked choice and two endings.
+StoryPack fixturePack({String storySha256 = 'one'}) => StoryPack(
+  manifest: PackManifest(
+    packId: 'fixture',
+    packVersion: '0.1.0',
+    title: 'داستان آزمون',
+    classification: 'synthetic',
+    storyBytes: 0,
+    storySha256: storySha256,
+    media: {
+      'bg': _image('bg', MediaKind.background, 'حیاط خالی'),
+      'face': _image('face', MediaKind.portrait, 'چهرهٔ سارا'),
+    },
+  ),
+  mediaBytes: {
+    'bg': Uint8List.fromList(_png),
+    'face': Uint8List.fromList(_png),
+  },
+  story: const StoryDef(
+    packId: 'fixture',
+    start: 'yard',
+    variables: {
+      'trust': VariableDef(
+        id: 'trust',
+        spec: ValueSpec.integer(0, 4),
+        initial: 2,
+        label: 'اعتماد',
+        character: 'sara',
+      ),
+      'mystery': VariableDef(
+        id: 'mystery',
+        spec: ValueSpec.boolean(),
+        initial: false,
+      ),
+    },
+    truths: {
+      'hidden_owner': TruthDef(
+        id: 'hidden_owner',
+        spec: ValueSpec.enumeration(['north_side', 'south_side']),
+        draw: [Outcome('north_side', 1), Outcome('south_side', 1)],
+      ),
+    },
+    clues: {
+      'dust': ClueDef(
+        id: 'dust',
+        about: 'hidden_owner',
+        note: 'روی پله گرد گچ بود.',
+      ),
+    },
+    characters: {
+      'sara': CharacterDef(
+        id: 'sara',
+        name: 'سارا',
+        portraits: {'calm': 'face'},
+      ),
+    },
+    scenes: {
+      'yard': SceneDef(
+        id: 'yard',
+        background: 'bg',
+        onEnter: [],
+        lines: [
+          LineDef(id: 'l1', text: 'حیاط ساکت است و یک توپ وسط آن مانده.'),
+          LineDef(
+            id: 'l2',
+            speaker: 'sara',
+            mood: 'calm',
+            text: 'این توپ از صبح همین‌جا بوده است. من دیدم که کسی دنبالش نیامد، ولی مطمئن نیستم مال کدام طرف حیاط باشد.',
+            reveal: 'dust',
+          ),
+        ],
+        exit: ChoiceExit([
+          ChoiceDef(
+            id: 'ask',
+            text: 'از سارا بیشتر می‌پرسم و به حرفش با دقت گوش می‌دهم',
+            effects: [AddVar('trust', 1)],
+            next: [RouteDef('gate')],
+          ),
+          ChoiceDef(
+            id: 'climb',
+            text: 'از دیوار بالا می‌روم',
+            when: VarTest('trust', CompareOp.gte, 4),
+            locked: 'سارا هنوز به شما اعتماد کافی ندارد',
+            next: [RouteDef('gate')],
+          ),
+          ChoiceDef(
+            id: 'leave',
+            text: 'توپ را رها می‌کنم',
+            next: [RouteDef('quiet')],
+          ),
+        ]),
+      ),
+      'gate': SceneDef(
+        id: 'gate',
+        background: 'bg',
+        onEnter: [],
+        lines: [LineDef(id: 'l1', text: 'به در می‌رسید.')],
+        exit: RouteExit([RouteDef('done_north', _northSide), RouteDef('done')]),
+      ),
+      'done_north': SceneDef(
+        id: 'done_north',
+        background: 'bg',
+        onEnter: [],
+        lines: [LineDef(id: 'l1', text: 'در باز می‌شود.')],
+        exit: EndingExit('open'),
+      ),
+      'done': SceneDef(
+        id: 'done',
+        background: 'bg',
+        onEnter: [],
+        lines: [LineDef(id: 'l1', text: 'در باز می‌شود.')],
+        exit: EndingExit('open'),
+      ),
+      'quiet': SceneDef(
+        id: 'quiet',
+        background: 'bg',
+        onEnter: [],
+        lines: [LineDef(id: 'l1', text: 'حیاط دوباره ساکت است.')],
+        exit: EndingExit('quiet'),
+      ),
+    },
+    endings: {
+      'open': EndingDef(
+        id: 'open',
+        title: 'درِ باز',
+        text: 'توپ به صاحبش رسید.',
+      ),
+      'quiet': EndingDef(id: 'quiet', title: 'سکوت', text: 'کسی چیزی نفهمید.'),
+    },
+  ),
+);
+
+final class BrokenStore implements SaveStore {
+  @override
+  Future<String?> read(String packId) => Future.error(StateError('disk'));
+
+  @override
+  Future<void> write(String packId, String save) =>
+      Future.error(StateError('disk'));
+}
+
+/// Real font files, so that overflow tests measure real text.
+Future<void> loadFonts() async {
+  final loader = FontLoader('packages/story_player/Vazirmatn');
+  for (final weight in ['Regular', 'Bold']) {
+    final bytes = File('assets/fonts/Vazirmatn-$weight.ttf').readAsBytesSync();
+    loader.addFont(Future.value(ByteData.sublistView(bytes)));
+  }
+  await loader.load();
+}
+
+Future<StoryController> openGame({SaveStore? store, StoryPack? pack}) =>
+    StoryController.open(
+      pack: pack ?? fixturePack(),
+      store: store ?? MemorySaveStore(),
+      newSeed: () => 7,
+    );
+
+Future<void> pumpGame(
+  WidgetTester tester,
+  StoryController game, {
+  StorySkin skin = const NightCorridorSkin(),
+  Size size = const Size(320, 568),
+  double textScale = 1.3,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: StoryPlayerScreen(controller: game, skin: skin),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Scrolls to [finder] if needed, then taps it.
+Future<void> tapOn(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
