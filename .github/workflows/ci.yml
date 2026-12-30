@@ -53,6 +53,7 @@ jobs:
       - run: dart test
       - run: dart run story_engine:validate ../../apps/prototype/assets/packs/sample_package
       - run: dart run story_engine:validate ../../apps/prototype/assets/packs/sample_tea
+      - run: python3 ../../tool/test_new_game.py
 
   app:
     name: Player and prototype
