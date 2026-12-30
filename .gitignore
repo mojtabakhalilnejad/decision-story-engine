@@ -13,3 +13,4 @@ key.properties
 /packs_private/
 *.private.json
 *.dsesave
+*.mmd

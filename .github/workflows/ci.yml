@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
@@ -99,6 +98,14 @@ jobs:
           size=$(stat -c %s build/app/outputs/flutter-apk/app-release.apk)
           echo "APK bytes: $size"
           test "$size" -le 20000000
+      - name: Report what was built
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          sha256sum "$apk"
+          "$aapt2" dump badging "$apk" | head -1
+          # A pull request builds GitHub's merge commit, which is also HEAD here.
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" | grep -F "\"$(git rev-parse HEAD)\""
       - name: No network permission
         run: |
           aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)

@@ -176,6 +176,13 @@ void main() {
         choice(s, 'ask'),
       ],
     ),
+    'endings that differ only by luck': (
+      'E_NO_AGENCY',
+      (s) => scene(s, 'room')['choices'] = [
+        choice(s, 'gamble'),
+        {...choice(s, 'gamble'), 'id': 'gamble_again'},
+      ],
+    ),
     'no clue for one truth value': (
       'E_UNFAIR_DECISION',
       (s) => line(s, 'sign_two').remove('reveal'),

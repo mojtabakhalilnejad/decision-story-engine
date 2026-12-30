@@ -4,6 +4,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The commit an APK was built from, "-dirty" when the tree had other changes.
+val sourceCommit: String =
+    providers.exec {
+        workingDir = rootDir
+        commandLine("git", "describe", "--always", "--abbrev=40", "--exclude=*", "--dirty")
+    }.standardOutput.asText.get().trim()
+
 android {
     namespace = "ir.example.dse_prototype"
     compileSdk = flutter.compileSdkVersion
@@ -25,6 +32,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["sourceCommit"] = sourceCommit
     }
 
     packaging {

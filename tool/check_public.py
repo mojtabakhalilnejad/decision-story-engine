@@ -27,7 +27,7 @@ IMAGE_SUFFIXES = {
 }
 SECRET_NAME = re.compile(
     r"(^|/)(\.env[^/]*|key\.properties|google-services\.json|local\.properties)$"
-    r"|\.(jks|keystore|p12|pfx|pem|key|dsesave)$",
+    r"|\.(jks|keystore|p12|pfx|pem|key|dsesave|mmd)$",
     re.IGNORECASE,
 )
 PRIVATE_KEY = re.compile(rb"-----BEGIN [A-Z0-9 ]*PRIVATE KEY")
@@ -108,6 +108,7 @@ def self_test():
         "android/key.properties": ("x", ["secret-file"]),
         ".env.local": ("x", ["secret-file"]),
         "slot1.dsesave": ("x", ["secret-file"]),
+        "docs/route.mmd": ("x", ["secret-file"]),
         "docs/readme.txt": (key_block, ["private-key"]),
     }
     with tempfile.TemporaryDirectory() as root:

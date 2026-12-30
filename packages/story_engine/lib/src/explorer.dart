@@ -31,6 +31,9 @@ final class _Node {
   final Set<String>? cluesAtDecision;
   int decisions;
   final List<_Node> parents = [];
+
+  /// Open choice id to the states it can lead to.
+  final Map<String, List<_Node>> byChoice = {};
   bool visited = false;
 }
 
@@ -193,7 +196,9 @@ final class _Explorer {
             (pick) => _runtime.choose(state, choice, pick),
             maxStates,
           )) {
-            _visit(to, node, known, node.decisions + 1);
+            (node.byChoice[choice.id] ??= []).add(
+              _visit(to, node, known, node.decisions + 1),
+            );
           }
         }
     }
@@ -237,11 +242,14 @@ final class _Explorer {
     }
   }
 
+  /// From every starting draw the player must be able to meet a decision that
+  /// matters: two open choices that do not lead to the same set of endings.
+  /// Endings that differ only by a roll do not count.
   void _checkAgency(List<_Node> roots) {
-    final reachedFrom = <_Node, Set<String>>{};
+    final reachable = <_Node, Set<String>>{
+      for (final node in _nodes.values) node: {},
+    };
     for (final ending in _endings.keys) {
-      // Walk back from every node of this ending to the roots that lead to it.
-      final seen = <_Node>{};
       final stack = [
         for (final node in _nodes.values)
           if (node.state.scene.exit case EndingExit(ending: final id)
@@ -250,17 +258,34 @@ final class _Explorer {
       ];
       while (stack.isNotEmpty) {
         final node = stack.removeLast();
-        if (seen.add(node)) stack.addAll(node.parents);
-      }
-      for (final root in roots.where(seen.contains)) {
-        (reachedFrom[root] ??= {}).add(ending);
+        if (reachable[node]!.add(ending)) stack.addAll(node.parents);
       }
     }
-    if (roots.any((r) => (reachedFrom[r]?.length ?? 0) < 2)) {
+
+    final canMatter = <_Node>{};
+    final stack = [
+      for (final node in _nodes.values)
+        if (node.byChoice.values
+                .map(
+                  (targets) => ({
+                    for (final t in targets) ...reachable[t]!,
+                  }.toList()..sort()).join(','),
+                )
+                .toSet()
+                .length >
+            1)
+          node,
+    ];
+    while (stack.isNotEmpty) {
+      final node = stack.removeLast();
+      if (canMatter.add(node)) stack.addAll(node.parents);
+    }
+    if (!roots.every(canMatter.contains)) {
       _error(
         'E_NO_AGENCY',
         'story.json',
-        'some starting draw leads to fewer than two endings',
+        'after some starting draw no decision changes which endings are '
+            'possible',
       );
     }
   }
