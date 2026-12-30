@@ -93,12 +93,7 @@ abstract class StorySkin {
           ),
         Text(
           line.text,
-          style: TextStyle(
-            color: onSurface,
-            fontSize: 17,
-            height: 1.7,
-            fontStyle: line.speakerName == null ? FontStyle.italic : null,
-          ),
+          style: TextStyle(color: onSurface, fontSize: 17, height: 1.7),
         ),
       ],
     ),

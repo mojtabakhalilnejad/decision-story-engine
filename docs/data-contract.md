@@ -40,6 +40,7 @@ my_pack/
 - `kind`: ‏`background` یا `portrait`.
 - `classification`: ‏`synthetic` یا `private`. مخزن عمومی فقط `synthetic` می‌پذیرد.
 - `alt` برای TalkBack اجباری است.
+- تصویر پس‌زمینه با نسبت صفحه بریده می‌شود. موضوع مهم را در ۴۰٪ میانی ارتفاع بگذارید.
 - `bytes`، `sha256`، `width` و `height` را `dart run story_engine:seal` پر می‌کند.
 
 ## story.json

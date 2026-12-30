@@ -36,24 +36,24 @@ def save(image, path):
 
 def lobby(path):
     im, box, oval, poly = canvas(480, 600, "#d9c9a8")
-    box(0, 430, 480, 600, "#8c6f56")
+    box(0, 370, 480, 600, "#8c6f56")
     for i in range(9):  # floor tiles
-        poly([(i * 60, 430), (i * 60 + 4, 430), (i * 90 - 116, 600), (i * 90 - 124, 600)], "#765c47")
+        poly([(i * 60, 370), (i * 60 + 4, 370), (i * 90 - 116, 600), (i * 90 - 124, 600)], "#765c47")
     box(40, 90, 230, 290, "#5b7a78", 6)  # letter boxes
     for r in range(4):
         for c in range(3):
             x, y = 52 + c * 58, 102 + r * 46
             box(x, y, x + 50, y + 38, "#7d9d99", 3)
             box(x + 10, y + 9, x + 40, y + 13, "#33504f")
-    box(290, 60, 440, 430, "#6b4334", 4)  # door with a sun-shaped window
-    box(304, 74, 426, 416, "#8a5a44", 4)
+    box(290, 60, 440, 370, "#6b4334", 4)  # door with a sun-shaped window
+    box(304, 74, 426, 356, "#8a5a44", 4)
     oval(325, 100, 405, 180, "#f0d79a")
     for a, b in (((365, 100), (365, 180)), ((325, 140), (405, 140))):
         poly([a, (a[0] + 4, a[1]), (b[0] + 4, b[1] + 3), (b[0], b[1] + 3)], "#6b4334")
     oval(310, 260, 324, 274, "#e0b45a")
-    box(110, 400, 230, 480, "#b98a55", 3)  # the parcel
-    box(110, 434, 230, 444, "#e7d7b5")
-    box(164, 400, 174, 480, "#e7d7b5")
+    box(110, 325, 230, 405, "#b98a55", 3)  # the parcel
+    box(110, 359, 230, 369, "#e7d7b5")
+    box(164, 325, 174, 405, "#e7d7b5")
     save(im, path)
 
 
