@@ -41,10 +41,10 @@ commit: `b9f29958028f64702da28d948dcacce03b2def04`، [CI سبز](https://github.
 |---|---|
 | `story_engine`، `story_player`، `apps/prototype` | ۱۰۲، ۳۹ و ۵، همه موفق |
 | `tool/test_new_game.py` | ۱۹ از ۱۹ |
-| emulator API 24: پایان بازی، Back و بازکردن، بستن اجباری و ادامه | موفق، بدون crash |
+| emulator API 24 و API 27: پایان بازی، Back و بازکردن، بستن اجباری و ادامه | موفق، بدون crash |
 | SHA-256 نسخهٔ ARM، ‏14705764 بایت | `f85d8c42f740bef99adc2590a3d8f3e18bdd19a60e6206fc40c0b5c49e1389e7` |
 
-لمس دوتایی و ذخیرهٔ کند فقط در تست خودکار آزموده شده‌اند. API 27 برای این commit اجرا نشده است.
+لمس دوتایی و ذخیرهٔ کند فقط در تست خودکار آزموده شده‌اند. در API 27 پیام «System UI isn't responding» از خود emulator کُند، دو اجرای اول را متوقف کرد؛ پس از بستن آن پیام، اجرا کامل شد.
 
 ## شناسایی یک APK
 
