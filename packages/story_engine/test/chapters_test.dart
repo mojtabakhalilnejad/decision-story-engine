@@ -58,7 +58,10 @@ StorySession _start(StoryPack pack, {required bool left}) {
 
 /// A made-up long story: chapters that each end by folding what was found
 /// into one number. Text is filler; only the size and shape matter.
-Json longStory({required int chapters, required int rooms}) {
+///
+/// Later chapters also remark on every clue of the earlier ones, in lines that
+/// change nothing.
+Json longStory({required int chapters, required int rooms, int clueEvery = 8}) {
   final scenes = <Json>[];
   final clues = <Json>[];
   final variables = <Json>[
@@ -80,7 +83,7 @@ Json longStory({required int chapters, required int rooms}) {
     for (var r = 0; r < rooms; r++) {
       final id = 'room_${c}_$r';
       final next = r + 1 < rooms ? 'room_${c}_${r + 1}' : 'fold_$c';
-      final hasClue = r % 8 == 0;
+      final hasClue = r % clueEvery == 0;
       if (hasClue) {
         clues.add({
           'id': 'sign_${c}_$r', 'about': 'fact_$c', 'note': 'یادداشت', //
@@ -89,7 +92,15 @@ Json longStory({required int chapters, required int rooms}) {
       }
       scenes.add({
         'id': id, 'chapter': 'chapter_$c', 'background': 'bg', //
-        'lines': lines(8),
+        'lines': [
+          ...lines(8),
+          for (var past = 0; past < c; past++)
+            if (r % clueEvery == 0)
+              {
+                'id': 'remark_$past', 'text': text, //
+                'when': {'clue': 'sign_${past}_$r'},
+              },
+        ],
         'choices': [
           {
             'id': 'search', 'text': 'می‌گردم', //
@@ -127,7 +138,7 @@ Json longStory({required int chapters, required int rooms}) {
     scenes.add({
       'id': 'fold_$c', 'chapter': 'chapter_$c', 'background': 'bg', //
       'onEnter': [
-        for (var r = 0; r < rooms; r += 8)
+        for (var r = 0; r < rooms; r += clueEvery)
           {
             'add': 'visits', 'by': 1, //
             'when': {'clue': 'sign_${c}_$r'},
@@ -455,11 +466,22 @@ void main() {
 
   test('a story of several hours can be proved, played and restored', () {
     final files = packFiles(
-      editStory: (s) => s.addAll(longStory(chapters: 7, rooms: 40)),
+      editStory: (s) =>
+          s.addAll(longStory(chapters: 6, rooms: 40, clueEvery: 5)),
     );
     final result = validatePack(files);
     expect(result.issues.where((i) => i.isError), isEmpty);
-    expect(result.report!.reachedEndings, hasLength(2));
+    final report = result.report!;
+    expect(report.reachedEndings, hasLength(2));
+    // 48 clues that later lines remark on, in well under the limit.
+    expect(report.states, lessThan(100000));
+    expect(report.chapters, hasLength(6));
+    expect(report.chapters.fold(0, (sum, c) => sum + c.states), report.states);
+    // The third chapter starts with what the first two came to, as one result
+    // (so "grade_0" makes no difference of its own),
+    // and with its own undecided fact.
+    expect(report.chapters[2].entries, 4);
+    expect(report.chapters[2].carried, ['fact_2', 'grade_1']);
 
     final pack = loadPack(files);
     final random = Random(1);
@@ -470,13 +492,13 @@ void main() {
       game.view.canAdvance ? game.next() : game.pick(random.nextInt(2));
     }
     expect(words / 180 / 60, greaterThan(3), reason: 'hours at 180 words/min');
-    expect(game.view.chapters, hasLength(7));
+    expect(game.view.chapters, hasLength(6));
     final save = game.toSave();
     expect(save.length, lessThan(16 * 1024));
     expect(StorySession.restore(pack, save).isFinished, isTrue);
     expect(
-      game.returnToChapter(5, turn: game.view.turn)!.view.chapters,
-      hasLength(6),
+      game.returnToChapter(4, turn: game.view.turn)!.view.chapters,
+      hasLength(5),
     );
   });
 

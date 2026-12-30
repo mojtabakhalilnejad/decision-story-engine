@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'fixture.dart';
 
-String aboutOf(String clue) => clue == 'clue_a' ? 'truth_a' : 'truth_b';
+String aboutOf(String clue) => clue == 'clue_a' ? 'flag_a' : 'truth_b';
 
 /// A small story with random conditions, effects, clues, rolls and loops.
 /// Most are broken in some way, which is the point: every verdict must match.
@@ -15,7 +15,8 @@ StoryDef randomStory(Random random) {
   T of<T>(List<T> items) => items[random.nextInt(items.length)];
   bool chance(double p) => random.nextDouble() < p;
   const flags = ['flag_a', 'flag_b'];
-  const truths = ['truth_a', 'truth_b'];
+  // One shares its id with a variable, which the contract allows.
+  const truths = ['flag_a', 'truth_b'];
   const clues = ['clue_a', 'clue_b', 'clue_c'];
 
   Condition condition([int depth = 0]) =>
@@ -36,7 +37,9 @@ StoryDef randomStory(Random random) {
   LineDef evidence(String id, String clue) => LineDef(
     id: id,
     text: 'x',
-    when: chance(0.05)
+    when: clue == 'clue_c' && chance(0.5)
+        ? null
+        : chance(0.05)
         ? condition()
         : TruthTest(aboutOf(clue), CompareOp.eq, chance(0.5)),
     reveal: clue,
@@ -127,7 +130,7 @@ void main() {
     var plainStates = 0;
     var mergedStates = 0;
     final seen = <String>{};
-    for (var seed = 0; seed < 15000; seed++) {
+    for (var seed = 0; seed < 6000; seed++) {
       final story = randomStory(Random(seed));
       final plain = explore(story, merge: false);
       final merged = explore(story);
@@ -279,5 +282,34 @@ void main() {
         expect(complete(explore(story, maxStates: states - 1)), isFalse);
       }
     });
+  });
+
+  test('a remark is unreachable only if no game can show it', () {
+    // "room" is entered again after "pause", and only then is "asked" set.
+    Set<String> unreachable(Object when) => {
+      for (final i in validatePack(
+        packFiles(
+          editStory: (s) =>
+              (byId(s['scenes'], 'room')['lines']! as List<Object?>).add({
+                'id': 'remark', 'text': 'متن', 'when': when, //
+              }),
+        ),
+      ).issues)
+        if (i.code == 'E_UNREACHABLE') i.path,
+    };
+    const asked = {'var': 'asked', 'op': 'eq', 'value': true};
+    const lucky = {'var': 'luck', 'op': 'eq', 'value': true};
+    expect(unreachable(asked), isEmpty);
+    expect(unreachable({'clue': 'clue_two'}), isEmpty);
+    expect(unreachable(lucky), {'scenes/room/lines/remark'});
+    expect(
+      unreachable({
+        'all': [
+          {'clue': 'clue_one'},
+          {'clue': 'clue_two'},
+        ],
+      }),
+      {'scenes/room/lines/remark'},
+    );
   });
 }

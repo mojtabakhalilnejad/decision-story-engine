@@ -8,10 +8,13 @@ import 'src/persian_help.dart';
 /// Exit code 0: valid. 1: the pack has errors. 2: wrong usage or unreadable.
 Future<void> main(List<String> arguments) async {
   final persian = arguments.contains('--fa');
-  final paths = arguments.where((a) => a != '--fa').toList();
-  if (paths.isEmpty) {
+  final chapters = arguments.contains('--chapters');
+  final paths = arguments.where((a) => !a.startsWith('--')).toList();
+  final options = arguments.where((a) => a.startsWith('--'));
+  if (paths.isEmpty ||
+      options.any((a) => !{'--fa', '--chapters'}.contains(a))) {
     stderr.writeln(
-      'usage: dart run story_engine:validate [--fa] <pack folder>...',
+      'usage: dart run story_engine:validate [--fa] [--chapters] <pack folder>...',
     );
     exitCode = 2;
     return;
@@ -36,6 +39,15 @@ Future<void> main(List<String> arguments) async {
                 '${report.transitions} of ${Limits.exploredTransitions} steps, '
                 '${report.reachedEndings.length} endings reached)'}',
     );
+    if (chapters && report != null) {
+      // Ids of facts, so keep it as private as the story.
+      for (final c in report.chapters) {
+        stdout.writeln(
+          '  ${c.id}: ${c.states} states, ${c.entries} ways to start'
+          '${c.carried.isEmpty ? '' : ', differing at least in ${c.carried.join(', ')}'}',
+        );
+      }
+    }
     if (!result.isValid) exitCode = 1;
   }
 }

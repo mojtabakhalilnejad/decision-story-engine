@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math';
 
 import 'issues.dart';
 import 'limits.dart';
@@ -13,6 +14,7 @@ final class ExplorationReport {
     required this.transitions,
     required this.links,
     required this.reachedEndings,
+    required this.chapters,
   });
 
   /// Situations checked. Those that differ only in facts nothing reads again
@@ -27,6 +29,29 @@ final class ExplorationReport {
 
   /// Ending id to the fewest decisions that reach it.
   final Map<String, int> reachedEndings;
+
+  /// Where the states are, in play order. Empty for a story without chapters.
+  final List<ChapterReport> chapters;
+}
+
+final class ChapterReport {
+  const ChapterReport({
+    required this.id,
+    required this.states,
+    required this.entries,
+    required this.carried,
+  });
+
+  final String id;
+  final int states;
+
+  /// States the chapter can start in.
+  final int entries;
+
+  /// Variables, clues and truths that games bring along with different values
+  /// and that are read in this chapter or later. Not always all of them: games
+  /// that no later condition can tell apart are followed as one.
+  final List<String> carried;
 }
 
 /// Visits every state the player can reach, trying every random outcome.
@@ -37,12 +62,7 @@ final class ExplorationReport {
   int maxStates = Limits.exploredStates,
   int maxTransitions = Limits.exploredTransitions,
   bool merge = true,
-}) => _Explorer(
-  story,
-  maxStates,
-  maxTransitions,
-  merge ? Liveness(story) : null,
-).run();
+}) => _Explorer(story, maxStates, maxTransitions, merge).run();
 
 final class _Node {
   _Node(this.state, this.informedAtDecision, this.decisions);
@@ -60,27 +80,39 @@ final class _Node {
   bool visited = false;
 }
 
+final class _Found implements Exception {
+  const _Found();
+}
+
 final class _TooManyStates implements Exception {
   const _TooManyStates();
 }
 
 final class _Explorer {
-  _Explorer(this.story, this.maxStates, this.maxTransitions, this._live)
-    : _runtime = StoryRuntime(story);
+  _Explorer(this.story, this.maxStates, this.maxTransitions, this.merge)
+    : _runtime = StoryRuntime(story) {
+    if (merge) _live = Liveness(story, _evidence);
+  }
 
   final StoryDef story;
   final int maxStates;
   final int maxTransitions;
   final StoryRuntime _runtime;
-  final Liveness? _live;
-  late final _behind = _live?.behind ?? truthsBehindVars(story);
+  final bool merge;
+
+  /// Null when states are not merged.
+  Liveness? _live;
+  late final _behind = truthsBehindVars(story);
 
   int _transitions = 0;
   final _issues = <String, Issue>{};
-  final _nodes = <String, _Node>{};
+  var _nodes = <String, _Node>{};
   final _queue = Queue<_Node>();
   final _choices = <String>{};
   final _lines = <String>{};
+
+  /// Set while looking for one line only.
+  String? _wanted;
   final _clues = <String>{};
   final _endings = <String, int>{};
 
@@ -93,20 +125,10 @@ final class _Explorer {
   ({List<Issue> issues, ExplorationReport report}) run() {
     var complete = true;
     try {
-      var draws = 0;
-      final roots = <_Node>{};
-      for (final start in _every(_runtime.start)) {
-        if (++draws > Limits.initialStates) throw const _TooManyStates();
-        roots.add(_visit(start, null, null, 0));
-      }
-      while (_queue.isNotEmpty) {
-        final node = _queue.removeFirst();
-        if (node.visited) continue;
-        node.visited = true;
-        _expand(node);
-      }
+      final roots = _walk();
       _checkDeadEnds();
       _checkAgency(roots);
+      if (merge) _findLines();
     } on _TooManyStates {
       complete = false;
       _error(
@@ -124,8 +146,143 @@ final class _Explorer {
         transitions: _transitions,
         links: _nodes.values.fold(0, (sum, n) => sum + n.parents.length),
         reachedEndings: Map.unmodifiable(_endings),
+        chapters: _reportChapters(),
       ),
     );
+  }
+
+  /// Visits every state and returns the ones the game can start in.
+  Set<_Node> _walk() {
+    var draws = 0;
+    final roots = <_Node>{};
+    for (final start in _every(_runtime.start)) {
+      if (++draws > Limits.initialStates) throw const _TooManyStates();
+      roots.add(_visit(start, null, null, 0));
+    }
+    while (_queue.isNotEmpty) {
+      final node = _queue.removeFirst();
+      if (node.visited) continue;
+      node.visited = true;
+      _expand(node);
+    }
+    return roots;
+  }
+
+  /// The main walk ignores conditions of lines that change nothing later, so
+  /// it may miss such a line. Each one it missed is looked for by random play
+  /// and then, if need be, by a walk of its own that heeds its condition. Only
+  /// a finished walk may call a line unreachable.
+  void _findLines() {
+    final scenes = {for (final n in _nodes.values) n.state.scene};
+    final missing = {
+      for (final scene in scenes)
+        for (final line in scene.lines)
+          'scenes/${scene.id}/lines/${line.id}': line,
+    }..removeWhere((at, _) => _lines.contains(at));
+    if (missing.isEmpty) return;
+
+    final random = Random(1);
+    int pick(List<Outcome> outcomes) => random.nextInt(outcomes.length);
+    var idle = 0;
+    while (idle < 100 && missing.isNotEmpty) {
+      idle++;
+      _spend();
+      var state = _runtime.start(pick);
+      for (var steps = 0; steps < 2 * story.scenes.length; steps++) {
+        _see(state);
+        final before = missing.length;
+        missing.removeWhere((at, _) => _lines.contains(at));
+        if (missing.length < before) idle = 0;
+        final exit = state.scene.exit;
+        if (exit is EndingExit) break;
+        if (exit is RouteExit) {
+          _spend();
+          state = _runtime.proceed(state, exit, pick);
+          continue;
+        }
+        final open = [
+          for (final c in (exit as ChoiceExit).choices)
+            if (_runtime.available(state, c)) c,
+        ];
+        if (open.isEmpty) break;
+        _spend();
+        state = _runtime.choose(state, open[random.nextInt(open.length)], pick);
+      }
+    }
+
+    final (main, live) = (_nodes, _live);
+    for (final MapEntry(key: at, value: line) in missing.entries) {
+      if (_lines.contains(at)) continue;
+      _live = Liveness(story, _evidence, proving: {line});
+      _nodes = {};
+      _queue.clear();
+      _wanted = at;
+      try {
+        _walk();
+      } on _Found {
+        continue;
+      } finally {
+        _nodes = main;
+        _live = live;
+        _wanted = null;
+      }
+    }
+  }
+
+  void _see(SceneState state) {
+    final at = 'scenes/${state.scene.id}/lines/';
+    for (final line in state.lines) {
+      _lines.add('$at${line.id}');
+      if (line.reveal != null) _clues.add(line.reveal!);
+    }
+  }
+
+  /// Chapter to the facts read from there on, and the values they came with.
+  final _handedOver = <String, Map<String, Set<Object>>>{};
+
+  void _noteHandover(SceneState state, _Node? parent) {
+    final SceneState(:scene, :vars, :truths, :clues) = state;
+    final chapter = scene.chapter;
+    if (chapter == null || parent?.state.scene.chapter == chapter) return;
+    final read = _live?.after[scene.id];
+    if (read == null) return;
+    final values = _handedOver[chapter] ??= {};
+    for (final v in read.vars) {
+      (values[v] ??= {}).add(vars[v]!);
+    }
+    for (final c in read.clues) {
+      (values[c] ??= {}).add(clues.contains(c));
+    }
+    for (final t in read.truths) {
+      (values[t] ??= {}).add(truths[t]!);
+    }
+  }
+
+  List<ChapterReport> _reportChapters() {
+    final states = <String, int>{};
+    final entries = <String, int>{};
+    for (final node in _nodes.values) {
+      final id = node.state.scene.chapter;
+      if (id == null) continue;
+      states[id] = (states[id] ?? 0) + 1;
+      if (node.parents.isEmpty ||
+          node.parents.any((p) => p.state.scene.chapter != id)) {
+        entries[id] = (entries[id] ?? 0) + 1;
+      }
+    }
+    return [
+      for (final id in story.chapters.keys)
+        ChapterReport(
+          id: id,
+          states: states[id] ?? 0,
+          entries: entries[id] ?? 0,
+          carried: [
+            for (final MapEntry(:key, :value)
+                in (_handedOver[id] ?? const <String, Set<Object>>{}).entries)
+              if (value.length > 1) key,
+          ]..sort(),
+        ),
+    ];
   }
 
   Set<String> _findEvidence() {
@@ -150,8 +307,7 @@ final class _Explorer {
     // A mixed-radix counter: script[i] is the outcome taken at the i-th draw.
     var script = <int>[];
     while (true) {
-      if (_transitions == maxTransitions) throw const _TooManyStates();
-      _transitions++;
+      _spend();
       final sizes = <int>[];
       yield transition((outcomes) {
         final at = sizes.length;
@@ -168,6 +324,11 @@ final class _Explorer {
     }
   }
 
+  void _spend() {
+    if (_transitions == maxTransitions) throw const _TooManyStates();
+    _transitions++;
+  }
+
   _Node _visit(
     SceneState state,
     _Node? parent,
@@ -175,10 +336,11 @@ final class _Explorer {
     int decisions,
   ) {
     // Here and not when expanding: a merged state may show other lines.
-    final at = 'scenes/${state.scene.id}';
-    for (final line in state.lines) {
-      _lines.add('$at/lines/${line.id}');
-      if (line.reveal != null) _clues.add(line.reveal!);
+    _see(state);
+    if (_wanted == null) {
+      _noteHandover(state, parent);
+    } else if (_lines.contains(_wanted)) {
+      throw const _Found();
     }
     final key = _key(state, informedAtDecision);
     final known = _nodes[key];
@@ -202,7 +364,7 @@ final class _Explorer {
     String all(Iterable<Object> items) =>
         (items.map((i) => '$i').toList()..sort()).join(',');
     final id = state.scene.id;
-    final live = _live?.after[id];
+    final live = _live;
     if (live == null) {
       return [
         id,
@@ -212,15 +374,10 @@ final class _Explorer {
         informedAtDecision == null ? '-' : all(informedAtDecision),
       ].join('|');
     }
-    final undecided = _live!.undecided[id]!;
-    final routed = _live.routed[id]!;
+    final Live(:routed, :undecided) = live.after[id]!;
     return [
       id,
-      for (final v in live.vars) state.vars[v],
-      '',
-      for (final t in live.truths) state.truths[t],
-      '',
-      all(state.clues.where(live.clues.contains)),
+      live.keyOf(state),
       if (routed.isNotEmpty) all(_informed(state.clues).where(routed.contains)),
       if (undecided.isNotEmpty)
         informedAtDecision == null

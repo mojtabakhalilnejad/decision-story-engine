@@ -82,15 +82,34 @@ void main() {
     expect(result.report!.reachedEndings['end_far'], Limits.scenes - 2);
   });
 
-  /// Twenty independent flags give a million states, if anything reads them.
-  ValidationResult flags({required bool read}) => validatePack(
+  /// Twenty independent flags give a million states, if routes read them.
+  ValidationResult flags({
+    required bool route,
+    bool line = false,
+  }) => validatePack(
     packFiles(
       editStory: (s) {
         final flags = [for (var i = 0; i < 20; i++) 'flag_$i'];
         (s['variables']! as List<Object?>).addAll([
           for (final f in flags) {'id': f, 'type': 'bool', 'initial': false},
         ]);
-        if (read) {
+        if (route) {
+          final choices = byId(s['scenes'], 'room')['choices'];
+          for (final (choice, half) in [
+            ('go_left', flags.take(10)),
+            ('gamble', flags.skip(10)),
+          ]) {
+            (byId(choices, choice)['next']! as List<Object?>).insert(0, {
+              'to': 'odd',
+              'when': {
+                'all': [
+                  for (final f in half) {'var': f, 'op': 'eq', 'value': true},
+                ],
+              },
+            });
+          }
+        }
+        if (line) {
           (byId(s['scenes'], 'room')['lines']! as List<Object?>).addAll([
             for (final f in flags)
               {
@@ -132,15 +151,17 @@ void main() {
 
   test('a story whose states cannot all be visited is refused', () {
     expect(
-      flags(read: true).issues.map((i) => i.code),
+      flags(route: true).issues.map((i) => i.code),
       contains('E_STATE_SPACE'),
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
 
-  test('facts that nothing reads again cost no states', () {
-    final result = flags(read: false);
-    expect(result.isValid, isTrue);
-    expect(result.report!.states, lessThan(100));
+  test('facts read by nothing, or only by plain lines, cost no states', () {
+    for (final line in [false, true]) {
+      final result = flags(route: false, line: line);
+      expect(result.isValid, isTrue);
+      expect(result.report!.states, lessThan(100));
+    }
   });
 
   group('a story that can loop for ever', () {
