@@ -3,8 +3,11 @@ import 'package:story_engine/story_engine.dart';
 
 const _root = 'assets/packs/';
 
-/// Loads and checks every bundled pack. A pack that fails its checks is null
-/// in the result, so one bad pack does not hide the others.
+/// Loads and checks every bundled pack. A pack that cannot be read or fails its
+/// checks is null in the result, so one bad pack does not hide the others.
+///
+/// Saves are kept by pack id. The folder must therefore carry the id of its
+/// pack, which also means that no two loaded packs can share one.
 Future<Map<String, StoryPack?>> loadBundledPacks(AssetBundle bundle) async {
   final manifest = await AssetManifest.loadFromAssetBundle(bundle);
   final paths = <String, List<String>>{};
@@ -32,12 +35,18 @@ Future<StoryPack?> _load(
   final files = <String, Uint8List>{};
   var total = 0;
   for (final name in names) {
-    final data = await bundle.load('$_root$id/$name');
+    final ByteData data;
+    try {
+      data = await bundle.load('$_root$id/$name');
+    } catch (_) {
+      return null;
+    }
     total += data.lengthInBytes;
     if (total > Limits.packTotalBytes) return null;
     files[name] = Uint8List.sublistView(data);
   }
-  return _tryLoad(files);
+  final pack = _tryLoad(files);
+  return pack?.manifest.packId == id ? pack : null;
 }
 
 StoryPack? _tryLoad(Map<String, Uint8List> files) {

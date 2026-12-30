@@ -101,6 +101,7 @@ class NewGameTest(unittest.TestCase):
         game = self.make()
         self.assertEqual(snapshot(self.pack), before)
         self.assertEqual([p.name for p in self.games.iterdir()], ["tea"])
+        self.assertEqual(game.stat().st_mode & 0o777, 0o700)
         self.assertEqual(list(self.scratch.iterdir()), [])
 
         marker = json.loads((game / "dse-game.json").read_text(encoding="utf-8"))

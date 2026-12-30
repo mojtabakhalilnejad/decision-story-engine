@@ -89,6 +89,37 @@ void main() {
         File('${folder.path}/media/x$i.png').createSync();
       }
     });
+    test('a link in place of the folder itself', () async {
+      final parent = Directory.systemTemp.createTempSync('dse');
+      addTearDown(() => parent.deleteSync(recursive: true));
+      final link = Link('${parent.path}/link')..createSync(folder.path);
+      for (final path in [link.path, '${link.path}/', '${link.path}/.']) {
+        await expectLater(
+          readPackDirectory(path),
+          throwsA(isA<FileSystemException>()),
+        );
+      }
+      expect(await readPackDirectory('${folder.path}/'), hasLength(4));
+    });
+    test('files that grew after they were listed', () {
+      final files = {
+        for (final name in ['media/bg.png', 'media/face.png'])
+          name: File('${folder.path}/$name'),
+      };
+      final size = pixel.length;
+      expect(readBounded(files, maxTotal: 2 * size), hasLength(2));
+      files['media/face.png']!.writeAsBytesSync([...pixel, 0]);
+      expect(
+        () => readBounded(files, maxTotal: 2 * size),
+        throwsA(
+          isA<FileSystemException>().having(
+            (e) => e.path,
+            'path',
+            'media/face.png',
+          ),
+        ),
+      );
+    });
     refuses('a large image', () {
       File('${folder.path}/media/x.png').openSync(mode: FileMode.write)
         ..truncateSync(Limits.mediaFileBytes + 1)

@@ -1,14 +1,24 @@
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:story_engine/story_engine.dart';
 
 /// Reads a pack folder. Links, special files, too many files and too many
-/// bytes are refused from the listing, before any file is opened. Reads are
-/// bounded too, in case a file grows in between.
+/// bytes are refused from the listing, before any file is opened. The folder
+/// itself must not be a link either.
 Future<Map<String, Uint8List>> readPackDirectory(String path) async {
-  final root = Directory(path);
-  if (!root.existsSync()) throw FileSystemException('no such folder', path);
+  // With a slash or a dot at the end, the system would look behind a link.
+  final plain = path.replaceFirst(RegExp(r'(?<=[^/])(/+\.?)+$'), '');
+  switch (FileSystemEntity.typeSync(plain, followLinks: false)) {
+    case FileSystemEntityType.directory:
+      break;
+    case FileSystemEntityType.notFound:
+      throw FileSystemException('no such folder', path);
+    default:
+      throw FileSystemException('is a link or not a folder', path);
+  }
+  final root = Directory(plain);
   final prefix = root.absolute.uri.path;
   final found = <String, File>{};
   var entries = 0;
@@ -32,10 +42,23 @@ Future<Map<String, Uint8List>> readPackDirectory(String path) async {
     }
     found[name] = entity;
   }
-  return {
-    for (final MapEntry(key: name, value: file) in found.entries)
-      name: _readAtMost(file, _limitOf(name), name),
-  };
+  return readBounded(found);
+}
+
+/// Reads [files], holding what is really read to the limit of each file and to
+/// [maxTotal], in case files grew after they were listed.
+Map<String, Uint8List> readBounded(
+  Map<String, File> files, {
+  int maxTotal = Limits.packTotalBytes,
+}) {
+  var left = maxTotal;
+  final out = <String, Uint8List>{};
+  for (final MapEntry(key: name, value: file) in files.entries) {
+    final bytes = _readAtMost(file, min(_limitOf(name), left), name);
+    left -= bytes.length;
+    out[name] = bytes;
+  }
+  return out;
 }
 
 int _limitOf(String name) => switch (name) {

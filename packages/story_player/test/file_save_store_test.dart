@@ -37,6 +37,27 @@ void main() {
     await expectLater(relative.read('a_pack'), throwsArgumentError);
   });
 
+  test('refuses a link in place of the root', () async {
+    final real = await Directory.systemTemp.createTemp('dse_real');
+    addTearDown(() => real.delete(recursive: true));
+    final link = Link('${root.path}/link')..createSync(real.path);
+    for (final path in [link.path, '${link.path}/', '${link.path}/.']) {
+      final linked = FileSaveStore(() async => Directory(path));
+      await expectLater(
+        linked.write('a_pack', 'x'),
+        throwsA(isA<FileSystemException>()),
+      );
+      await expectLater(
+        linked.read('a_pack'),
+        throwsA(isA<FileSystemException>()),
+      );
+    }
+    expect(real.listSync(), isEmpty);
+    final slash = FileSaveStore(() async => Directory('${real.path}/'));
+    await slash.write('a_pack', 'x');
+    expect(await slash.read('a_pack'), 'x');
+  });
+
   test(
     'refuses links in place of the folder, save or temporary file',
     () async {

@@ -241,6 +241,9 @@ def build(game, shell, args, pack_id, marker, files):
         ]
 
     shutil.copytree(shell, game, ignore=skip, dirs_exist_ok=True)
+    # copytree gave the folder the shell's mode. The story is private, so close
+    # it again before the pack goes in, and leave it closed.
+    game.chmod(0o700)
     folder = game / "assets/packs" / pack_id
     write_files(folder, files)
 
@@ -366,7 +369,6 @@ def main(argv=None):
         game = pathlib.Path(tempfile.mkdtemp(prefix=f".{out.name}.", dir=out.parent))
         try:
             build(game, work / "source" / SHELL, args, manifest["packId"], marker, files)
-            game.chmod(0o755)
             if os.path.lexists(out):
                 fail("--out already exists")
             os.rename(game, out)

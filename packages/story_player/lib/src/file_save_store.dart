@@ -9,7 +9,7 @@ import 'save_store.dart';
 /// writing leaves the previous save intact.
 ///
 /// Only regular files directly inside `<root>/saves` are touched: pack ids
-/// cannot form a path, and links are refused.
+/// cannot form a path, and links are refused, also in place of the root.
 final class FileSaveStore implements SaveStore {
   FileSaveStore(this._directory);
 
@@ -23,7 +23,10 @@ final class FileSaveStore implements SaveStore {
     }
     final root = await _directory();
     if (!root.isAbsolute) throw ArgumentError('the save folder is relative');
-    final saves = '${root.path}/saves';
+    // With a slash or a dot at the end, the system would look behind a link.
+    final path = root.path.replaceFirst(RegExp(r'(?<=[^/])(/+\.?)+$'), '');
+    await _refuseUnless(FileSystemEntityType.directory, path);
+    final saves = '$path/saves';
     await _refuseUnless(FileSystemEntityType.directory, saves);
     return File('$saves/$packId.dsesave');
   }
