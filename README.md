@@ -42,6 +42,10 @@ flutter build apk --release --target-platform android-arm,android-arm64
 python3 tool/check_public.py
 ```
 
+## بازی تازه
+
+برای ساخت بازی دیگری با بستهٔ خودتان، بیرون از این مخزن: [docs/new-game.md](docs/new-game.md).
+
 ## مجوز
 
 هنوز مجوزی انتخاب نشده است. تا تصمیم مالک، همهٔ حقوق محفوظ است؛ دیده شدن کد اجازهٔ استفاده یا بازنشر نمی‌دهد.
