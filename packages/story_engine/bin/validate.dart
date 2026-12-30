@@ -3,15 +3,20 @@ import 'dart:io';
 import 'package:story_engine/story_engine.dart';
 
 import 'src/pack_directory.dart';
+import 'src/persian_help.dart';
 
 /// Exit code 0: valid. 1: the pack has errors. 2: wrong usage or unreadable.
 void main(List<String> arguments) {
-  if (arguments.isEmpty) {
-    stderr.writeln('usage: dart run story_engine:validate <pack folder>...');
+  final persian = arguments.contains('--fa');
+  final paths = arguments.where((a) => a != '--fa').toList();
+  if (paths.isEmpty) {
+    stderr.writeln(
+      'usage: dart run story_engine:validate [--fa] <pack folder>...',
+    );
     exitCode = 2;
     return;
   }
-  for (final path in arguments) {
+  for (final path in paths) {
     final ValidationResult result;
     try {
       result = validatePack(readPackDirectory(path));
@@ -20,7 +25,10 @@ void main(List<String> arguments) {
       exitCode = 2;
       return;
     }
-    result.issues.forEach(stdout.writeln);
+    for (final issue in result.issues) {
+      stdout.writeln(issue);
+      if (persian) stdout.writeln('  ${persianHelp[issue.code]}');
+    }
     final report = result.report;
     stdout.writeln(
       '${result.isValid ? 'VALID' : 'INVALID'} $path'
