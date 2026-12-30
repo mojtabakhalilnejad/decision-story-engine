@@ -33,3 +33,14 @@ commit ساخته و آزموده‌شده: `dfa72b0edeaec5983c89798bec46b3b5a79
 - APK نسخهٔ ARM روی هیچ دستگاهی اجرا نشده؛ emulator فقط x86_64 بود.
 - گوشی واقعی، گوشی واقعی ۲ گیگابایتی و TalkBack روشن. فقط درخت دسترس‌پذیری خوانده شده است.
 - workflow مخزن هرگز روی GitHub اجرا نشده است.
+
+## شناسایی یک APK
+
+از commitهای بعد از `efb0dd2`، شناسهٔ کامل commit داخل خود APK است. پسوند `-dirty` یعنی هنگام ساخت، فایل ثبت‌نشده‌ای هم تغییر کرده بود.
+
+```sh
+aapt2 dump xmltree --file AndroidManifest.xml app-release.apk | grep -A1 dse.sourceCommit
+apksigner verify --print-certs app-release.apk
+```
+
+APKهای قدیمی‌تر این مقدار را ندارند.

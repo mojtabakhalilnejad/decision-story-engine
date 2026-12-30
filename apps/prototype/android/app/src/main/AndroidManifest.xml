@@ -27,7 +27,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Read it with: aapt2 dump xmltree --file AndroidManifest.xml app.apk -->
+        <!-- The commit this APK was built from; see docs/test-record.md. -->
         <meta-data
             android:name="dse.sourceCommit"
             android:value="${sourceCommit}" />
