@@ -1,5 +1,8 @@
-/// A Calculator.
-class Calculator {
-  /// Returns [value] plus 1.
-  int addOne(int value) => value + 1;
-}
+/// Reusable Flutter player for `story_engine` packs.
+library;
+
+export 'src/controller.dart';
+export 'src/licenses.dart';
+export 'src/save_store.dart';
+export 'src/screen.dart';
+export 'src/skin.dart';
