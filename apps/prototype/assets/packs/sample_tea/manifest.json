@@ -1,0 +1,35 @@
+{
+  "format": "dse.manifest",
+  "contractVersion": 1,
+  "packId": "sample_tea",
+  "packVersion": "0.1.0",
+  "title": "یک استکان",
+  "locale": "fa",
+  "classification": "synthetic",
+  "story": {
+    "bytes": 2947,
+    "sha256": "1e688c0c1edecd132b397068a1375c10644525c8cc3f314bb0fa1a93a8c471b9"
+  },
+  "media": [
+    {
+      "id": "bg_table",
+      "kind": "background",
+      "path": "media/bg_table.webp",
+      "alt": "سفره با قوری و دو استکان چای",
+      "bytes": 6252,
+      "sha256": "581ba68195d6421d649673c57f7104007380021c8b7b3bdfe297f11563bea9fd",
+      "width": 480,
+      "height": 600
+    },
+    {
+      "id": "aunt_calm",
+      "kind": "portrait",
+      "path": "media/aunt_calm.webp",
+      "alt": "خاله پری با روسری نارنجی",
+      "bytes": 6968,
+      "sha256": "773114bf92b2367c311b412f56671d22a34418000b814cc5a0951925fb6ecd4f",
+      "width": 320,
+      "height": 400
+    }
+  ]
+}

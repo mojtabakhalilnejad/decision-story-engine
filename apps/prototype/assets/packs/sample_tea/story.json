@@ -1,0 +1,145 @@
+{
+  "format": "dse.story",
+  "contractVersion": 1,
+  "packId": "sample_tea",
+  "start": "table",
+  "variables": [
+    {
+      "id": "mood",
+      "type": "enum",
+      "values": [
+        "quiet",
+        "warm"
+      ],
+      "initial": "quiet",
+      "label": "حال مهمانی",
+      "valueLabels": {
+        "quiet": "آرام",
+        "warm": "گرم"
+      }
+    }
+  ],
+  "truths": [],
+  "clues": [],
+  "characters": [
+    {
+      "id": "aunt",
+      "name": "خاله پری",
+      "portraits": {
+        "calm": "aunt_calm"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "table",
+      "background": "bg_table",
+      "lines": [
+        {
+          "id": "set",
+          "text": "سفره پهن است و خاله پری تازه نشسته."
+        },
+        {
+          "id": "ask",
+          "speaker": "aunt",
+          "mood": "calm",
+          "text": "راهِ گرمی بود. چه داری؟"
+        }
+      ],
+      "choices": [
+        {
+          "id": "pour_tea",
+          "text": "چای می‌ریزم",
+          "effects": [
+            {
+              "set": "mood",
+              "value": "warm"
+            }
+          ],
+          "next": [
+            {
+              "to": "chat"
+            }
+          ]
+        },
+        {
+          "id": "bring_sherbet",
+          "text": "شربت می‌آورم",
+          "next": [
+            {
+              "to": "chat"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat",
+      "background": "bg_table",
+      "lines": [
+        {
+          "id": "sip",
+          "text": "خاله پری جرعه‌ای می‌نوشد."
+        },
+        {
+          "id": "story",
+          "speaker": "aunt",
+          "mood": "calm",
+          "text": "بنشین تا یک خاطره بگویم.",
+          "when": {
+            "var": "mood",
+            "op": "eq",
+            "value": "warm"
+          }
+        }
+      ],
+      "next": [
+        {
+          "when": {
+            "var": "mood",
+            "op": "eq",
+            "value": "warm"
+          },
+          "to": "long_visit"
+        },
+        {
+          "to": "short_visit"
+        }
+      ]
+    },
+    {
+      "id": "long_visit",
+      "background": "bg_table",
+      "lines": [
+        {
+          "id": "late",
+          "text": "تا غروب حرف می‌زنید."
+        }
+      ],
+      "ending": "stayed"
+    },
+    {
+      "id": "short_visit",
+      "background": "bg_table",
+      "lines": [
+        {
+          "id": "soon",
+          "text": "خنک که شد، بلند می‌شود."
+        }
+      ],
+      "ending": "left_early"
+    }
+  ],
+  "endings": [
+    {
+      "id": "stayed",
+      "title": "مهمانی بلند",
+      "text": "خاله پری تا شب ماند."
+    },
+    {
+      "id": "left_early",
+      "title": "دیدار کوتاه",
+      "text": "خاله پری زود رفت و قول داد برگردد."
+    }
+  ]
+}

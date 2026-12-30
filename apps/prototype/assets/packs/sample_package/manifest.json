@@ -1,0 +1,55 @@
+{
+  "format": "dse.manifest",
+  "contractVersion": 1,
+  "packId": "sample_package",
+  "packVersion": "0.1.0",
+  "title": "بستهٔ بی‌نام",
+  "locale": "fa",
+  "classification": "synthetic",
+  "story": {
+    "bytes": 15340,
+    "sha256": "0789bacb41747db2155e40262708af9a94818402acc3b19f12adcf4eb940a934"
+  },
+  "media": [
+    {
+      "id": "bg_lobby",
+      "kind": "background",
+      "path": "media/bg_lobby.webp",
+      "alt": "راهروی ورودی ساختمان با صندوق‌های پست و یک بسته روی زمین",
+      "bytes": 3934,
+      "sha256": "f7f7e7b3395f54055bc23bb1a0a534bf4a682e650f5fd38707d4b109500f2e5a",
+      "width": 480,
+      "height": 600
+    },
+    {
+      "id": "bg_landing",
+      "kind": "background",
+      "path": "media/bg_landing.webp",
+      "alt": "پاگرد پله‌ها با پنجره و چند گلدان",
+      "bytes": 3184,
+      "sha256": "7b4e6b38d18d5eb0a36db8f99c154fda2b1aef9d7154f35376909155fcb63ae9",
+      "width": 480,
+      "height": 600
+    },
+    {
+      "id": "mina_calm",
+      "kind": "portrait",
+      "path": "media/mina_calm.webp",
+      "alt": "مینا، زنی با روسری آبی و عینک",
+      "bytes": 7584,
+      "sha256": "ba5eed401645d89d1d761be658df00528fc6b4a84e039f9d3cfaad59025db1d1",
+      "width": 320,
+      "height": 400
+    },
+    {
+      "id": "kaveh_calm",
+      "kind": "portrait",
+      "path": "media/kaveh_calm.webp",
+      "alt": "کاوه، مردی با ریش کوتاه و پیراهن سبز",
+      "bytes": 6836,
+      "sha256": "89fad26ac0e42de07859bfe9c663ca6740e467cf6dfeb4ba4a4425013a5f0f07",
+      "width": 320,
+      "height": 400
+    }
+  ]
+}

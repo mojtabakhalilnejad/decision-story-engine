@@ -1,0 +1,680 @@
+{
+  "format": "dse.story",
+  "contractVersion": 1,
+  "packId": "sample_package",
+  "start": "lobby",
+  "variables": [
+    {
+      "id": "time_left",
+      "type": "int",
+      "min": 0,
+      "max": 2,
+      "initial": 2,
+      "label": "فرصت"
+    },
+    {
+      "id": "bond_mina",
+      "type": "int",
+      "min": 0,
+      "max": 4,
+      "initial": 2,
+      "label": "آشنایی",
+      "character": "mina"
+    },
+    {
+      "id": "bond_kaveh",
+      "type": "int",
+      "min": 0,
+      "max": 4,
+      "initial": 2,
+      "label": "آشنایی",
+      "character": "kaveh"
+    },
+    {
+      "id": "looked",
+      "type": "bool",
+      "initial": false
+    },
+    {
+      "id": "rang_mina",
+      "type": "bool",
+      "initial": false
+    },
+    {
+      "id": "rang_kaveh",
+      "type": "bool",
+      "initial": false
+    },
+    {
+      "id": "note_seen",
+      "type": "bool",
+      "initial": false
+    }
+  ],
+  "truths": [
+    {
+      "id": "owner",
+      "type": "enum",
+      "values": [
+        "mina",
+        "kaveh"
+      ],
+      "draw": [
+        {
+          "value": "mina",
+          "weight": 1
+        },
+        {
+          "value": "kaveh",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "id": "paint_smell",
+      "about": "owner",
+      "note": "بسته بوی رنگ روغن می‌دهد."
+    },
+    {
+      "id": "wood_dust",
+      "about": "owner",
+      "note": "روی بسته گرد چوب نشسته است."
+    },
+    {
+      "id": "soft_inside",
+      "about": "owner",
+      "note": "داخل بسته چیز نرمی مثل قلم‌مو تکان می‌خورد."
+    },
+    {
+      "id": "heavy_inside",
+      "about": "owner",
+      "note": "داخل بسته چیز سنگین و فلزی است."
+    },
+    {
+      "id": "mina_waits",
+      "about": "owner",
+      "note": "مینا گفت منتظر وسایل نقاشی است."
+    },
+    {
+      "id": "kaveh_waits",
+      "about": "owner",
+      "note": "کاوه گفت منتظر ابزار نجاری است."
+    }
+  ],
+  "characters": [
+    {
+      "id": "mina",
+      "name": "مینا",
+      "portraits": {
+        "calm": "mina_calm"
+      }
+    },
+    {
+      "id": "kaveh",
+      "name": "کاوه",
+      "portraits": {
+        "calm": "kaveh_calm"
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "lobby",
+      "background": "bg_lobby",
+      "lines": [
+        {
+          "id": "parcel",
+          "text": "کنار صندوق‌های پست، بسته‌ای بی‌نام مانده است."
+        },
+        {
+          "id": "smell",
+          "text": "نزدیکش بوی رنگ روغن می‌آید.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "mina"
+          },
+          "reveal": "paint_smell"
+        },
+        {
+          "id": "dust",
+          "text": "رویش گرد چوب نشسته است.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "kaveh"
+          },
+          "reveal": "wood_dust"
+        },
+        {
+          "id": "think",
+          "text": "باید تا شب بدانی مال کیست."
+        }
+      ],
+      "choices": [
+        {
+          "id": "look_closer",
+          "text": "بسته را از نزدیک نگاه می‌کنم",
+          "when": {
+            "all": [
+              {
+                "var": "time_left",
+                "op": "gte",
+                "value": 1
+              },
+              {
+                "var": "looked",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            },
+            {
+              "set": "looked",
+              "value": true
+            }
+          ],
+          "next": [
+            {
+              "to": "closer"
+            }
+          ]
+        },
+        {
+          "id": "ring_mina",
+          "text": "زنگ واحد مینا را می‌زنم",
+          "when": {
+            "all": [
+              {
+                "var": "time_left",
+                "op": "gte",
+                "value": 1
+              },
+              {
+                "var": "rang_mina",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            },
+            {
+              "set": "rang_mina",
+              "value": true
+            },
+            {
+              "add": "bond_mina",
+              "by": 1
+            }
+          ],
+          "next": [
+            {
+              "to": "mina_door"
+            }
+          ]
+        },
+        {
+          "id": "ring_kaveh",
+          "text": "زنگ واحد کاوه را می‌زنم",
+          "when": {
+            "all": [
+              {
+                "var": "time_left",
+                "op": "gte",
+                "value": 1
+              },
+              {
+                "var": "rang_kaveh",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            },
+            {
+              "set": "rang_kaveh",
+              "value": true
+            },
+            {
+              "add": "bond_kaveh",
+              "by": 1
+            }
+          ],
+          "next": [
+            {
+              "to": "kaveh_door"
+            }
+          ]
+        },
+        {
+          "id": "make_up_mind",
+          "text": "تصمیمم را می‌گیرم",
+          "next": [
+            {
+              "to": "decide"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "background": "bg_lobby",
+      "lines": [
+        {
+          "id": "back",
+          "text": "دوباره کنار بسته ایستاده‌ای."
+        }
+      ],
+      "choices": [
+        {
+          "id": "look_closer",
+          "text": "بسته را از نزدیک نگاه می‌کنم",
+          "when": {
+            "all": [
+              {
+                "var": "time_left",
+                "op": "gte",
+                "value": 1
+              },
+              {
+                "var": "looked",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            },
+            {
+              "set": "looked",
+              "value": true
+            }
+          ],
+          "next": [
+            {
+              "to": "closer"
+            }
+          ]
+        },
+        {
+          "id": "ring_mina",
+          "text": "زنگ واحد مینا را می‌زنم",
+          "when": {
+            "all": [
+              {
+                "var": "time_left",
+                "op": "gte",
+                "value": 1
+              },
+              {
+                "var": "rang_mina",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            },
+            {
+              "set": "rang_mina",
+              "value": true
+            },
+            {
+              "add": "bond_mina",
+              "by": 1
+            }
+          ],
+          "next": [
+            {
+              "to": "mina_door"
+            }
+          ]
+        },
+        {
+          "id": "ring_kaveh",
+          "text": "زنگ واحد کاوه را می‌زنم",
+          "when": {
+            "all": [
+              {
+                "var": "time_left",
+                "op": "gte",
+                "value": 1
+              },
+              {
+                "var": "rang_kaveh",
+                "op": "eq",
+                "value": false
+              }
+            ]
+          },
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            },
+            {
+              "set": "rang_kaveh",
+              "value": true
+            },
+            {
+              "add": "bond_kaveh",
+              "by": 1
+            }
+          ],
+          "next": [
+            {
+              "to": "kaveh_door"
+            }
+          ]
+        },
+        {
+          "id": "wait_more",
+          "text": "کمی کنار بسته صبر می‌کنم",
+          "when": {
+            "var": "time_left",
+            "op": "gte",
+            "value": 1
+          },
+          "locked": "دیگر فرصتی نمانده است",
+          "effects": [
+            {
+              "add": "time_left",
+              "by": -1
+            }
+          ],
+          "next": [
+            {
+              "to": "hub"
+            }
+          ]
+        },
+        {
+          "id": "make_up_mind",
+          "text": "تصمیمم را می‌گیرم",
+          "next": [
+            {
+              "to": "decide"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "closer",
+      "background": "bg_lobby",
+      "lines": [
+        {
+          "id": "lift",
+          "text": "بسته را آرام بلند می‌کنی."
+        },
+        {
+          "id": "soft",
+          "text": "سبک است و چیزی نرم در آن سُر می‌خورد.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "mina"
+          },
+          "reveal": "soft_inside"
+        },
+        {
+          "id": "heavy",
+          "text": "سنگین است و صدای فلز می‌دهد.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "kaveh"
+          },
+          "reveal": "heavy_inside"
+        }
+      ],
+      "next": [
+        {
+          "to": "hub"
+        }
+      ]
+    },
+    {
+      "id": "mina_door",
+      "background": "bg_landing",
+      "lines": [
+        {
+          "id": "open",
+          "text": "مینا در را باز می‌کند."
+        },
+        {
+          "id": "yes",
+          "speaker": "mina",
+          "mood": "calm",
+          "text": "چند روز است منتظر قلم‌موهایم هستم.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "mina"
+          },
+          "reveal": "mina_waits"
+        },
+        {
+          "id": "no",
+          "speaker": "mina",
+          "mood": "calm",
+          "text": "سفارشی نداشتم، ولی ممنون که پرسیدی.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "kaveh"
+          }
+        }
+      ],
+      "next": [
+        {
+          "to": "hub"
+        }
+      ]
+    },
+    {
+      "id": "kaveh_door",
+      "background": "bg_landing",
+      "lines": [
+        {
+          "id": "open",
+          "text": "کاوه با دست‌های خاکی جلوی در می‌آید."
+        },
+        {
+          "id": "yes",
+          "speaker": "kaveh",
+          "mood": "calm",
+          "text": "رندهٔ تازه‌ام قرار بود امروز برسد.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "kaveh"
+          },
+          "reveal": "kaveh_waits"
+        },
+        {
+          "id": "no",
+          "speaker": "kaveh",
+          "mood": "calm",
+          "text": "نه، این هفته چیزی نخریده‌ام.",
+          "when": {
+            "truth": "owner",
+            "op": "eq",
+            "value": "mina"
+          }
+        }
+      ],
+      "next": [
+        {
+          "to": "hub"
+        }
+      ]
+    },
+    {
+      "id": "decide",
+      "background": "bg_lobby",
+      "lines": [
+        {
+          "id": "evening",
+          "text": "چراغ راهرو روشن می‌شود. وقت تصمیم است."
+        }
+      ],
+      "choices": [
+        {
+          "id": "hand_to_mina",
+          "text": "بسته را به مینا می‌دهم",
+          "next": [
+            {
+              "when": {
+                "truth": "owner",
+                "op": "eq",
+                "value": "mina"
+              },
+              "to": "handed_over"
+            },
+            {
+              "to": "mix_up"
+            }
+          ]
+        },
+        {
+          "id": "hand_to_kaveh",
+          "text": "بسته را به کاوه می‌دهم",
+          "next": [
+            {
+              "when": {
+                "truth": "owner",
+                "op": "eq",
+                "value": "kaveh"
+              },
+              "to": "handed_over"
+            },
+            {
+              "to": "mix_up"
+            }
+          ]
+        },
+        {
+          "id": "leave_note",
+          "text": "یادداشتی روی بسته می‌گذارم",
+          "effects": [
+            {
+              "roll": "note_seen",
+              "outcomes": [
+                {
+                  "value": true,
+                  "weight": 2
+                },
+                {
+                  "value": false,
+                  "weight": 1
+                }
+              ]
+            }
+          ],
+          "next": [
+            {
+              "when": {
+                "var": "note_seen",
+                "op": "eq",
+                "value": true
+              },
+              "to": "note_read"
+            },
+            {
+              "to": "note_lost"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handed_over",
+      "background": "bg_landing",
+      "lines": [
+        {
+          "id": "smile",
+          "text": "بسته با لبخند باز می‌شود."
+        }
+      ],
+      "ending": "delivered"
+    },
+    {
+      "id": "mix_up",
+      "background": "bg_landing",
+      "lines": [
+        {
+          "id": "pause",
+          "text": "بسته باز می‌شود و سکوت کوتاهی می‌افتد."
+        }
+      ],
+      "ending": "mixed_up"
+    },
+    {
+      "id": "note_read",
+      "background": "bg_lobby",
+      "lines": [
+        {
+          "id": "gone",
+          "text": "صبح، بسته رفته و زیر یادداشت نوشته‌اند: «ممنون همسایه»."
+        }
+      ],
+      "ending": "note_answered"
+    },
+    {
+      "id": "note_lost",
+      "background": "bg_lobby",
+      "lines": [
+        {
+          "id": "still",
+          "text": "صبح، یادداشت افتاده و بسته هنوز همان‌جاست."
+        }
+      ],
+      "ending": "note_unread"
+    }
+  ],
+  "endings": [
+    {
+      "id": "delivered",
+      "title": "به دست صاحبش رسید",
+      "text": "بسته همان شب به خانهٔ خودش رفت."
+    },
+    {
+      "id": "mixed_up",
+      "title": "جابه‌جا شد",
+      "text": "بسته به در اشتباهی رفت و فردا باید عذرخواهی کنی."
+    },
+    {
+      "id": "note_answered",
+      "title": "یادداشت جواب داد",
+      "text": "صاحب بسته خودش پیدا شد."
+    },
+    {
+      "id": "note_unread",
+      "title": "یک شب دیگر",
+      "text": "بسته یک شب دیگر در راهرو ماند."
+    }
+  ]
+}
