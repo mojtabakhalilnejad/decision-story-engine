@@ -2,13 +2,13 @@
   "format": "dse.manifest",
   "contractVersion": 1,
   "packId": "sample_tea",
-  "packVersion": "0.1.0",
+  "packVersion": "0.2.0",
   "title": "یک استکان",
   "locale": "fa",
   "classification": "synthetic",
   "story": {
-    "bytes": 2947,
-    "sha256": "1e688c0c1edecd132b397068a1375c10644525c8cc3f314bb0fa1a93a8c471b9"
+    "bytes": 5871,
+    "sha256": "e501b96a1a5e28956a8579b90c90d78f58d4d5dc340ca047d09669094ada3c69"
   },
   "media": [
     {

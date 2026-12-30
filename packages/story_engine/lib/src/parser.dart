@@ -7,6 +7,7 @@ import 'strict_json.dart';
 
 final _id = RegExp(r'^[a-z][a-z0-9_]{1,47}$');
 final _version = RegExp(r'^\d{1,4}\.\d{1,4}\.\d{1,4}$');
+final _color = RegExp(r'^#[0-9a-f]{6}$');
 final _hash = RegExp(r'^[0-9a-f]{64}$');
 final _mediaPath = RegExp(r'^media/[a-z0-9_]{1,64}\.(png|webp)$');
 
@@ -69,7 +70,12 @@ final class PackParser {
         packVersion: version,
         title: _text(json['title'], '$at/title', Limits.titleChars),
         classification: classification! as String,
-        storyBytes: _int(story['bytes'], '$at/story/bytes', min: 1),
+        storyBytes: _int(
+          story['bytes'],
+          '$at/story/bytes',
+          min: 1,
+          max: Limits.storyBytes,
+        ),
         storySha256: _sha(story['sha256'], '$at/story/sha256'),
         media: _map(
           json['media'],
@@ -82,60 +88,71 @@ final class PackParser {
     },
   );
 
-  StoryDef? story(Uint8List bytes) =>
-      _document(bytes, 'story.json', Limits.storyBytes, 'dse.story', (json) {
-        const at = 'story.json';
-        _keys(json, at, const {
-          'format', 'contractVersion', 'packId', 'start', 'variables', //
-          'truths', 'clues', 'characters', 'scenes', 'endings',
-        });
-        return StoryDef(
-          packId: _identifier(json['packId'], '$at/packId'),
-          start: _identifier(json['start'], '$at/start'),
-          variables: _map(
-            json['variables'],
-            '$at/variables',
-            Limits.variables,
-            _variable,
-            (v) => v.id,
-          ),
-          truths: _map(
-            json['truths'],
-            '$at/truths',
-            Limits.truths,
-            _truth,
-            (t) => t.id,
-          ),
-          clues: _map(
-            json['clues'],
-            '$at/clues',
-            Limits.clues,
-            _clue,
-            (c) => c.id,
-          ),
-          characters: _map(
-            json['characters'],
-            '$at/characters',
-            Limits.characters,
-            _character,
-            (c) => c.id,
-          ),
-          scenes: _map(
-            json['scenes'],
-            '$at/scenes',
-            Limits.scenes,
-            _scene,
-            (s) => s.id,
-          ),
-          endings: _map(
-            json['endings'],
-            '$at/endings',
-            Limits.endings,
-            _ending,
-            (e) => e.id,
-          ),
-        );
-      });
+  StoryDef? story(
+    Uint8List bytes,
+  ) => _document(bytes, 'story.json', Limits.storyBytes, 'dse.story', (json) {
+    const at = 'story.json';
+    _keys(
+      json,
+      at,
+      const {
+        'format', 'contractVersion', 'packId', 'start', 'variables', //
+        'truths', 'clues', 'characters', 'scenes', 'endings',
+      },
+      optional: const {'chapters', 'looks', 'topics'},
+    );
+    Map<String, T> optional<T>(
+      String key,
+      int max,
+      T Function(_Json, String) read,
+      String Function(T) idOf,
+    ) => json.containsKey(key)
+        ? _map(json[key], '$at/$key', max, read, idOf)
+        : const {};
+    return StoryDef(
+      packId: _identifier(json['packId'], '$at/packId'),
+      start: _identifier(json['start'], '$at/start'),
+      variables: _map(
+        json['variables'],
+        '$at/variables',
+        Limits.variables,
+        _variable,
+        (v) => v.id,
+      ),
+      truths: _map(
+        json['truths'],
+        '$at/truths',
+        Limits.truths,
+        _truth,
+        (t) => t.id,
+      ),
+      clues: _map(json['clues'], '$at/clues', Limits.clues, _clue, (c) => c.id),
+      characters: _map(
+        json['characters'],
+        '$at/characters',
+        Limits.characters,
+        _character,
+        (c) => c.id,
+      ),
+      scenes: _map(
+        json['scenes'],
+        '$at/scenes',
+        Limits.scenes,
+        _scene,
+        (s) => s.id,
+      ),
+      endings: _map(
+        json['endings'],
+        '$at/endings',
+        Limits.endings,
+        _ending,
+        (e) => e.id,
+      ),
+      chapters: optional('chapters', Limits.chapters, _chapter, (c) => c.id),
+      looks: optional('looks', Limits.looks, _look, (l) => l.id),
+      topics: optional('topics', Limits.topics, _topic, (t) => t.id),
+    );
+  });
 
   T? _document<T>(
     Uint8List bytes,
@@ -332,11 +349,70 @@ final class PackParser {
   }
 
   ClueDef _clue(_Json json, String at) {
-    _keys(json, at, const {'id', 'about', 'note'});
+    _keys(
+      json,
+      at,
+      const {'id', 'about', 'note'},
+      optional: const {'topic', 'source', 'time'},
+    );
     return ClueDef(
       id: _identifier(json['id'], '$at/id'),
       about: _identifier(json['about'], '$at/about'),
       note: _text(json['note'], '$at/note', Limits.lineChars),
+      topic: _optionalId(json, 'topic', at),
+      source: _optionalId(json, 'source', at),
+      time: json.containsKey('time') ? _time(json['time'], '$at/time') : null,
+    );
+  }
+
+  ClueTime _time(Object? value, String at) {
+    final json = _object(value, at);
+    _keys(json, at, const {'order', 'label'});
+    return ClueTime(
+      _int(json['order'], '$at/order'),
+      _text(json['label'], '$at/label', Limits.nameChars),
+    );
+  }
+
+  TopicDef _topic(_Json json, String at) {
+    _keys(json, at, const {'id', 'title'});
+    return TopicDef(
+      id: _identifier(json['id'], '$at/id'),
+      title: _text(json['title'], '$at/title', Limits.nameChars),
+    );
+  }
+
+  ChapterDef _chapter(_Json json, String at) {
+    _keys(json, at, const {'id', 'title'}, optional: const {'look'});
+    return ChapterDef(
+      id: _identifier(json['id'], '$at/id'),
+      title: _text(json['title'], '$at/title', Limits.titleChars),
+      look: _optionalId(json, 'look', at),
+    );
+  }
+
+  LookDef _look(_Json json, String at) {
+    _keys(json, at, const {
+      'id', 'background', 'surface', 'onSurface', 'muted', 'accent', //
+      'onAccent', 'outline', 'vignette',
+    });
+    int color(String key) {
+      final value = json[key];
+      return value is String && _color.hasMatch(value)
+          ? int.parse(value.substring(1), radix: 16)
+          : _fail('E_VALUE', '$at/$key', 'expected a color like "#1a2b3c"');
+    }
+
+    return LookDef(
+      id: _identifier(json['id'], '$at/id'),
+      background: color('background'),
+      surface: color('surface'),
+      onSurface: color('onSurface'),
+      muted: color('muted'),
+      accent: color('accent'),
+      onAccent: color('onAccent'),
+      outline: color('outline'),
+      vignette: _int(json['vignette'], '$at/vignette', min: 0, max: 100),
     );
   }
 
@@ -373,7 +449,9 @@ final class PackParser {
       json,
       at,
       const {'id', 'background', 'lines'},
-      optional: const {'onEnter', 'choices', 'next', 'ending'},
+      optional: const {
+        'onEnter', 'choices', 'next', 'ending', 'chapter', 'look', //
+      },
     );
     final exits = const [
       'choices',
@@ -404,6 +482,8 @@ final class PackParser {
     return SceneDef(
       id: _identifier(json['id'], '$at/id'),
       background: _identifier(json['background'], '$at/background'),
+      chapter: _optionalId(json, 'chapter', at),
+      look: _optionalId(json, 'look', at),
       onEnter: json.containsKey('onEnter')
           ? _effects(json['onEnter'], '$at/onEnter')
           : const [],
@@ -435,17 +515,15 @@ final class PackParser {
       const {'id', 'text'},
       optional: const {'speaker', 'mood', 'when', 'reveal'},
     );
-    String? optional(String key) =>
-        json.containsKey(key) ? _identifier(json[key], '$at/$key') : null;
     if (json.containsKey('mood') && !json.containsKey('speaker')) {
       error('E_VALUE', '$at/mood', 'needs a speaker');
     }
     return LineDef(
       id: _identifier(json['id'], '$at/id'),
       text: _text(json['text'], '$at/text', Limits.lineChars),
-      speaker: optional('speaker'),
-      mood: optional('mood'),
-      reveal: optional('reveal'),
+      speaker: _optionalId(json, 'speaker', at),
+      mood: _optionalId(json, 'mood', at),
+      reveal: _optionalId(json, 'reveal', at),
       when: _when(json, at),
     );
   }
@@ -506,24 +584,27 @@ final class PackParser {
 
   Effect _effect(_Json json, String at) {
     if (json.containsKey('set')) {
-      _keys(json, at, const {'set', 'value'});
+      _keys(json, at, const {'set', 'value'}, optional: const {'when'});
       return SetVar(
         _identifier(json['set'], '$at/set'),
         _scalar(json['value'], '$at/value'),
+        when: _when(json, at),
       );
     }
     if (json.containsKey('add')) {
-      _keys(json, at, const {'add', 'by'});
+      _keys(json, at, const {'add', 'by'}, optional: const {'when'});
       return AddVar(
         _identifier(json['add'], '$at/add'),
         _int(json['by'], '$at/by'),
+        when: _when(json, at),
       );
     }
     if (json.containsKey('roll')) {
-      _keys(json, at, const {'roll', 'outcomes'});
+      _keys(json, at, const {'roll', 'outcomes'}, optional: const {'when'});
       return RollVar(
         _identifier(json['roll'], '$at/roll'),
         _outcomes(json['outcomes'], '$at/outcomes'),
+        when: _when(json, at),
       );
     }
     _fail('E_UNKNOWN_KEY', at, 'expected "set", "add" or "roll"');
@@ -626,6 +707,9 @@ final class PackParser {
     if (value.length > max) _fail('E_LIMIT', at, 'more than $max items');
     return value;
   }
+
+  String? _optionalId(_Json json, String key, String at) =>
+      json.containsKey(key) ? _identifier(json[key], '$at/$key') : null;
 
   String _identifier(Object? value, String at) =>
       value is String && _id.hasMatch(value)

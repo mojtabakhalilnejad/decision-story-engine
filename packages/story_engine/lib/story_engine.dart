@@ -5,6 +5,7 @@ export 'src/issues.dart';
 export 'src/limits.dart';
 export 'src/model.dart';
 export 'src/pack.dart' show StoryPack, PackFormatException;
+export 'src/playtest.dart';
 export 'src/session.dart';
 export 'src/explorer.dart' show ExplorationReport;
 export 'src/story_map.dart';

@@ -18,4 +18,10 @@ dart run story_engine:map path/to/pack story.mmd
 dart run story_engine:preview path/to/pack preview.html
 ```
 
+`playtest` plays 200 random games and prints how long they take, in all and by chapter, and how often each ending comes up:
+
+```sh
+dart run story_engine:playtest path/to/pack
+```
+
 Contract: [`docs/data-contract.md`](../../docs/data-contract.md).

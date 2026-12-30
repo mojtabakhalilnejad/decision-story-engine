@@ -3,6 +3,48 @@
   "contractVersion": 1,
   "packId": "sample_tea",
   "start": "table",
+  "chapters": [
+    {
+      "id": "afternoon",
+      "title": "عصر",
+      "look": "late_sun"
+    },
+    {
+      "id": "evening",
+      "title": "غروب",
+      "look": "lamp"
+    }
+  ],
+  "looks": [
+    {
+      "id": "late_sun",
+      "background": "#1f1410",
+      "surface": "#2c1d17",
+      "onSurface": "#f7ebdd",
+      "muted": "#cdb7a4",
+      "accent": "#f0a35a",
+      "onAccent": "#241206",
+      "outline": "#8a6a55",
+      "vignette": 25
+    },
+    {
+      "id": "lamp",
+      "background": "#0b0d14",
+      "surface": "#141824",
+      "onSurface": "#eef0f6",
+      "muted": "#a8afc2",
+      "accent": "#e2b85c",
+      "onAccent": "#1c1404",
+      "outline": "#56607a",
+      "vignette": 70
+    }
+  ],
+  "topics": [
+    {
+      "id": "gift",
+      "title": "بستهٔ روی طاقچه"
+    }
+  ],
   "variables": [
     {
       "id": "mood",
@@ -19,8 +61,59 @@
       }
     }
   ],
-  "truths": [],
-  "clues": [],
+  "truths": [
+    {
+      "id": "gift_for",
+      "type": "enum",
+      "values": [
+        "me",
+        "neighbour"
+      ],
+      "draw": [
+        {
+          "value": "me",
+          "weight": 1
+        },
+        {
+          "value": "neighbour",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "clues": [
+    {
+      "id": "ribbon",
+      "about": "gift_for",
+      "note": "روبان بسته همان رنگی است که دوست داری.",
+      "topic": "gift",
+      "time": {
+        "order": 2,
+        "label": "عصر، سر سفره"
+      }
+    },
+    {
+      "id": "name_tag",
+      "about": "gift_for",
+      "note": "روی بسته نام همسایه نوشته شده است.",
+      "topic": "gift",
+      "time": {
+        "order": 2,
+        "label": "عصر، سر سفره"
+      }
+    },
+    {
+      "id": "promise",
+      "about": "gift_for",
+      "note": "صبح بسته را از بازار خریده است.",
+      "topic": "gift",
+      "source": "aunt",
+      "time": {
+        "order": 1,
+        "label": "صبح، بازار"
+      }
+    }
+  ],
   "characters": [
     {
       "id": "aunt",
@@ -33,6 +126,7 @@
   "scenes": [
     {
       "id": "table",
+      "chapter": "afternoon",
       "background": "bg_table",
       "lines": [
         {
@@ -75,11 +169,32 @@
     },
     {
       "id": "chat",
+      "chapter": "afternoon",
       "background": "bg_table",
       "lines": [
         {
           "id": "sip",
           "text": "خاله پری جرعه‌ای می‌نوشد."
+        },
+        {
+          "id": "see_ribbon",
+          "text": "چشمت به بستهٔ روی طاقچه می‌افتد. روبانش سبز است.",
+          "when": {
+            "truth": "gift_for",
+            "op": "eq",
+            "value": "me"
+          },
+          "reveal": "ribbon"
+        },
+        {
+          "id": "see_tag",
+          "text": "چشمت به بستهٔ روی طاقچه می‌افتد. نامی روی آن است.",
+          "when": {
+            "truth": "gift_for",
+            "op": "eq",
+            "value": "neighbour"
+          },
+          "reveal": "name_tag"
         },
         {
           "id": "story",
@@ -109,17 +224,30 @@
     },
     {
       "id": "long_visit",
+      "chapter": "evening",
       "background": "bg_table",
       "lines": [
         {
+          "id": "dusk",
+          "text": "چراغ را روشن می‌کنی."
+        },
+        {
           "id": "late",
           "text": "تا غروب حرف می‌زنید."
+        },
+        {
+          "id": "market",
+          "speaker": "aunt",
+          "mood": "calm",
+          "text": "آن بسته را صبح از بازار خریدم.",
+          "reveal": "promise"
         }
       ],
       "ending": "stayed"
     },
     {
       "id": "short_visit",
+      "chapter": "evening",
       "background": "bg_table",
       "lines": [
         {

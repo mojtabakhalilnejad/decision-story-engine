@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:story_engine/story_engine.dart';
 
@@ -45,7 +46,8 @@ Future<StoryPack?> _load(
     if (total > Limits.packTotalBytes) return null;
     files[name] = Uint8List.sublistView(data);
   }
-  final pack = _tryLoad(files);
+  // Off the UI thread: checking a long story takes a while on a slow phone.
+  final pack = await compute(_tryLoad, files);
   return pack?.manifest.packId == id ? pack : null;
 }
 

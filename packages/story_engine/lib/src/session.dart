@@ -38,6 +38,7 @@ final class StorySession {
     : _runtime = StoryRuntime(pack.story),
       _rng = SeededRng(seed) {
     _state = _runtime.start(seededPicker(_rng));
+    _noteChapter();
   }
 
   /// Starts a new game. [seed] is reduced to 32 bits.
@@ -63,6 +64,10 @@ final class StorySession {
   int _turn;
   int _line = 0;
 
+  /// Where each chapter began, as the steps and hops that lead there.
+  final List<({String id, int steps, int hops})> _chapters = [];
+  bool _opensChapter = false;
+
   int get decisionCount => _steps.length;
 
   /// True when the game has entered as many scenes as a save can replay. It
@@ -81,6 +86,18 @@ final class StorySession {
       ..._state.cluesBefore,
       for (final line in _state.lines.take(_line + 1)) ?line.reveal,
     };
+    final topics = story.topics.keys.toList();
+    final known = [
+      // A clue without a topic comes last.
+      for (final topic in [...topics, null])
+        for (final clue in story.clues.values)
+          if (clue.topic == topic && clues.contains(clue.id)) clue,
+    ];
+    final notes = {for (final clue in known) clue: _noteView(clue)};
+    final dated = [
+      for (final (i, clue) in known.indexed)
+        if (clue.time case final time?) (time.order, i, clue),
+    ]..sort((a, b) => a.$1 != b.$1 ? a.$1 - b.$1 : a.$2 - b.$2);
     return PlayerView(
       turn: _turn,
       backgroundId: _state.scene.background,
@@ -101,11 +118,17 @@ final class StorySession {
       status: List.unmodifiable(
         story.variables.values.where((v) => v.playerVisible).map(_statusView),
       ),
-      notes: List.unmodifiable(
-        story.clues.values
-            .where((c) => clues.contains(c.id))
-            .map((c) => c.note),
-      ),
+      notes: List.unmodifiable(notes.values),
+      timeline: List.unmodifiable([for (final d in dated) notes[d.$3]!]),
+      chapters: List.unmodifiable([
+        for (final (:id, steps: _, hops: _) in _chapters)
+          ChapterView(
+            number: story.chapters.keys.toList().indexOf(id) + 1,
+            title: story.chapters[id]!.title,
+          ),
+      ]),
+      opensChapter: _opensChapter && _line == 0,
+      look: _lookView(),
       ending: switch (exit) {
         EndingExit(:final ending) when atLastLine => EndingView(
           title: story.endings[ending]!.title,
@@ -158,6 +181,7 @@ final class StorySession {
     _transitions++;
     _hops = 0;
     _line = 0;
+    _noteChapter();
   }
 
   void _proceed(RouteExit exit) {
@@ -165,6 +189,32 @@ final class StorySession {
     _transitions++;
     _hops++;
     _line = 0;
+    _noteChapter();
+  }
+
+  void _noteChapter() {
+    final chapter = _state.scene.chapter;
+    _opensChapter = chapter != null && _chapters.lastOrNull?.id != chapter;
+    if (_opensChapter) {
+      _chapters.add((id: chapter!, steps: _steps.length, hops: _hops));
+    }
+  }
+
+  /// This game as it was at the start of the chapter at [index] of
+  /// [PlayerView.chapters], with the same hidden facts and earlier choices.
+  /// Returns null when the game has moved on since [turn] or has not reached
+  /// that chapter.
+  StorySession? returnToChapter(int index, {required int turn}) {
+    if (turn != _turn || index < 0 || index >= _chapters.length) return null;
+    final (id: _, :steps, :hops) = _chapters[index];
+    final session = StorySession._(pack, seed, _turn + 1);
+    for (final step in _steps.take(steps)) {
+      session._replayChoice(step);
+    }
+    for (var i = 0; i < hops; i++) {
+      session._replayHop();
+    }
+    return session;
   }
 
   /// A fresh game; the same seed gives the same hidden facts and draws.
@@ -286,6 +336,32 @@ final class StorySession {
       speakerName: speaker?.name,
       portraitId: speaker?.portraits[line.mood],
     );
+  }
+
+  NoteView _noteView(ClueDef clue) => NoteView(
+    text: clue.note,
+    topic: pack.story.topics[clue.topic]?.title,
+    sourceName: pack.story.characters[clue.source]?.name,
+    timeLabel: clue.time?.label,
+    isNew: !_state.cluesBefore.contains(clue.id),
+  );
+
+  LookView? _lookView() {
+    final story = pack.story;
+    final scene = _state.scene;
+    final look = story.looks[scene.look ?? story.chapters[scene.chapter]?.look];
+    return look == null
+        ? null
+        : LookView(
+            background: look.background,
+            surface: look.surface,
+            onSurface: look.onSurface,
+            muted: look.muted,
+            accent: look.accent,
+            onAccent: look.onAccent,
+            outline: look.outline,
+            vignette: look.vignette,
+          );
   }
 
   StatusView _statusView(VariableDef variable) {

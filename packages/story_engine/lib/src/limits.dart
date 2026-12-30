@@ -1,7 +1,8 @@
-/// Hard limits of contract version 1. Raising one is a contract change.
+/// Hard limits of contract version 1. Raising one keeps every valid
+/// pack valid; lowering one is a new contract version.
 abstract final class Limits {
   static const manifestBytes = 64 * 1024;
-  static const storyBytes = 1024 * 1024;
+  static const storyBytes = 4 * 1024 * 1024;
   static const jsonDepth = 16;
 
   static const mediaFiles = 200;
@@ -12,16 +13,19 @@ abstract final class Limits {
   static const mediaMaxWidth = 1080;
   static const mediaMaxHeight = 1920;
 
-  static const variables = 64;
-  static const truths = 16;
-  static const clues = 64;
+  static const variables = 128;
+  static const truths = 32;
+  static const clues = 200;
   static const characters = 32;
-  static const scenes = 500;
+  static const scenes = 2000;
+  static const chapters = 12;
+  static const looks = 32;
+  static const topics = 24;
   static const endings = 32;
   static const linesPerScene = 40;
   static const choicesPerScene = 6;
   static const routesPerExit = 8;
-  static const effectsPerList = 8;
+  static const effectsPerList = 16;
   static const outcomesPerDraw = 8;
   static const enumValues = 8;
   static const conditionDepth = 4;
@@ -36,7 +40,7 @@ abstract final class Limits {
   static const altChars = 160;
 
   /// States the path explorer may visit before the pack counts as unverifiable.
-  static const exploredStates = 50000;
+  static const exploredStates = 500000;
   static const initialStates = 256;
 
   static const saveBytes = 1024 * 1024;

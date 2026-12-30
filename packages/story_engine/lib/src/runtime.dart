@@ -60,7 +60,13 @@ final class StoryRuntime {
       test(choice.when!, state.vars, state.truths, state.clues);
 
   SceneState choose(SceneState state, ChoiceDef choice, Picker pick) {
-    final vars = _apply(choice.effects, state.vars, pick);
+    final vars = _apply(
+      choice.effects,
+      state.vars,
+      state.truths,
+      state.clues,
+      pick,
+    );
     return _follow(choice.next, vars, state, pick);
   }
 
@@ -88,7 +94,7 @@ final class StoryRuntime {
     Picker pick,
   ) {
     final scene = story.scenes[sceneId]!;
-    final entered = _apply(scene.onEnter, vars, pick);
+    final entered = _apply(scene.onEnter, vars, truths, cluesBefore, pick);
     final clues = {...cluesBefore};
     final lines = <LineDef>[];
     for (final line in scene.lines) {
@@ -111,11 +117,16 @@ final class StoryRuntime {
   Map<String, Object> _apply(
     List<Effect> effects,
     Map<String, Object> vars,
+    Map<String, Object> truths,
+    Set<String> clues,
     Picker pick,
   ) {
     if (effects.isEmpty) return vars;
     final out = {...vars};
     for (final effect in effects) {
+      if (effect.when != null && !test(effect.when!, out, truths, clues)) {
+        continue;
+      }
       switch (effect) {
         case SetVar(:final variable, :final value):
           out[variable] = value;

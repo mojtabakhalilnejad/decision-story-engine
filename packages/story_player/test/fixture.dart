@@ -229,6 +229,89 @@ StoryPack twoQuickScenes({int lines = 1}) {
   );
 }
 
+const rainLook = LookDef(
+  id: 'rain',
+  background: 0x0b1014,
+  surface: 0x141c22,
+  onSurface: 0xf2efe8,
+  muted: 0xa9b4b8,
+  accent: 0xe0574f,
+  onAccent: 0x120505,
+  outline: 0x4a5a63,
+  vignette: 60,
+);
+
+/// Two chapters with a look for the first only, a claim and a dated clue.
+StoryPack chapterPack() {
+  final base = fixturePack();
+  SceneDef scene(
+    String id,
+    String chapter,
+    List<LineDef> lines,
+    SceneExit exit,
+  ) => SceneDef(
+    id: id,
+    background: 'bg',
+    onEnter: const [],
+    lines: lines,
+    exit: exit,
+    chapter: chapter,
+  );
+  final scenes = [
+    scene('one', 'first', const [
+      LineDef(id: 'l1', text: 'باران می‌بارد.'),
+      LineDef(id: 'l2', text: 'سارا حرف می‌زند.', reveal: 'claim'),
+      LineDef(id: 'l3', text: 'ردی روی زمین است.', reveal: 'trace'),
+    ], const RouteExit([RouteDef('two')])),
+    scene(
+      'two',
+      'second',
+      const [LineDef(id: 'l1', text: 'صبح شده است.')],
+      const ChoiceExit([
+        ChoiceDef(id: 'go', text: 'می‌روم', next: [RouteDef('done')]),
+        ChoiceDef(id: 'stay', text: 'می‌مانم', next: [RouteDef('done')]),
+      ]),
+    ),
+    scene('done', 'second', const [
+      LineDef(id: 'l1', text: 'تمام شد.'),
+    ], const EndingExit('open')),
+  ];
+  return StoryPack(
+    manifest: base.manifest,
+    mediaBytes: base.mediaBytes,
+    story: StoryDef(
+      packId: 'fixture',
+      start: 'one',
+      variables: const {},
+      truths: base.story.truths,
+      clues: const {
+        'trace': ClueDef(
+          id: 'trace',
+          about: 'hidden_owner',
+          note: 'رد کفش روی گل بود.',
+        ),
+        'claim': ClueDef(
+          id: 'claim',
+          about: 'hidden_owner',
+          note: 'کسی از در پشتی بیرون رفت.',
+          topic: 'night',
+          source: 'sara',
+          time: ClueTime(1, 'سه‌شنبه، ۲۱:۴۰'),
+        ),
+      },
+      characters: base.story.characters,
+      scenes: {for (final s in scenes) s.id: s},
+      endings: base.story.endings,
+      chapters: const {
+        'first': ChapterDef(id: 'first', title: 'باران', look: 'rain'),
+        'second': ChapterDef(id: 'second', title: 'صبح'),
+      },
+      looks: const {'rain': rainLook},
+      topics: const {'night': TopicDef(id: 'night', title: 'آن شب')},
+    ),
+  );
+}
+
 /// Real font files, so that overflow tests measure real text.
 Future<void> loadFonts() async {
   final loader = FontLoader('packages/story_player/Vazirmatn');

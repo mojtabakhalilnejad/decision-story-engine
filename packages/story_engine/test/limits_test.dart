@@ -12,7 +12,7 @@ Json corridor() {
   Json room(int i) => {
     'id': 'room_$i', 'background': 'bg', //
     'lines': [
-      for (var l = 0; l < 4; l++) {'id': 'line_$l', 'text': 'متن ' * 60},
+      for (var l = 0; l < 4; l++) {'id': 'line_$l', 'text': 'متن ' * 50},
     ],
     'choices': [
       {
@@ -74,16 +74,25 @@ void main() {
     expect(restored.isFinished, isTrue);
   });
 
-  test('a story whose states cannot all be visited is refused', () {
-    // Sixteen independent flags give 65,536 states.
-    final files = packFiles(
+  /// Twenty independent flags give a million states, if anything reads them.
+  ValidationResult flags({required bool read}) => validatePack(
+    packFiles(
       editStory: (s) {
-        final flags = [for (var i = 0; i < 16; i++) 'flag_$i'];
+        final flags = [for (var i = 0; i < 20; i++) 'flag_$i'];
         (s['variables']! as List<Object?>).addAll([
           for (final f in flags) {'id': f, 'type': 'bool', 'initial': false},
         ]);
+        if (read) {
+          (byId(s['scenes'], 'room')['lines']! as List<Object?>).addAll([
+            for (final f in flags)
+              {
+                'id': 'on_$f', 'text': 'متن', //
+                'when': {'var': f, 'op': 'eq', 'value': true},
+              },
+          ]);
+        }
         byId(s['scenes'], 'pause')['onEnter'] = [
-          for (final f in flags.take(8))
+          for (final f in flags.take(10))
             {
               'roll': f, //
               'outcomes': [
@@ -96,7 +105,7 @@ void main() {
           ...byId(s['scenes'], 'pause'),
           'id': 'pause_two',
           'onEnter': [
-            for (final f in flags.skip(8))
+            for (final f in flags.skip(10))
               {
                 'roll': f, //
                 'outcomes': [
@@ -110,12 +119,21 @@ void main() {
           {'to': 'pause_two'},
         ];
       },
-    );
+    ),
+  );
+
+  test('a story whose states cannot all be visited is refused', () {
     expect(
-      validatePack(files).issues.map((i) => i.code),
+      flags(read: true).issues.map((i) => i.code),
       contains('E_STATE_SPACE'),
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('facts that nothing reads again cost no states', () {
+    final result = flags(read: false);
+    expect(result.isValid, isTrue);
+    expect(result.report!.states, lessThan(100));
+  });
 
   group('a story that can loop for ever', () {
     /// "pause" loops back to itself until a roll lets the player out, without

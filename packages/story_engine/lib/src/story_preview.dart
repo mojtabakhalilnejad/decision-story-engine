@@ -49,7 +49,15 @@ final class _Preview {
     );
     _facts();
     _out.write('<h2>صحنه‌ها</h2>\n<main>\n');
-    _story.scenes.values.forEach(_scene);
+    if (_story.chapters.isEmpty) _story.scenes.values.forEach(_scene);
+    for (final chapter in _story.chapters.values) {
+      _out.write(
+        '<h2 class="chapter">${_esc(chapter.title)} ${_code(chapter.id)}</h2>\n',
+      );
+      _story.scenes.values
+          .where((s) => s.chapter == chapter.id)
+          .forEach(_scene);
+    }
     _out.write('</main>\n<h2>پایان‌ها</h2>\n');
     for (final ending in _story.endings.values) {
       _out.write(
@@ -78,7 +86,9 @@ final class _Preview {
     ]);
     list('سرنخ‌ها', [
       for (final clue in _story.clues.values)
-        '${_code(clue.id)} دربارهٔ ${_code(clue.about)}: ${_esc(clue.note)}',
+        '${_code(clue.id)} دربارهٔ ${_code(clue.about)}: ${_esc(clue.note)}'
+            '${clue.source == null ? '' : '، به گفتهٔ ${_esc(_story.characters[clue.source]!.name)}'}'
+            '${clue.time == null ? '' : '، ${_esc(clue.time!.label)}'}',
     ]);
     list('متغیرها', [
       for (final v in _story.variables.values)
@@ -158,6 +168,7 @@ body{margin:0 auto;padding:16px;max-width:1200px;background:#f7f3ea;color:#22262
 h1,h2,h3{line-height:1.5}
 a{color:#7c2330}
 code{font:14px/1.6 Consolas,Menlo,monospace;background:#e8e0d0;padding:1px 5px;border-radius:4px;display:inline-block;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+main>.chapter{grid-column:1/-1;margin:16px 0 0}
 main{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
 .scene,.ending{border:1px solid #8a8171;border-radius:8px;padding:12px;background:#fffdf8}
 .ending{margin-bottom:12px}

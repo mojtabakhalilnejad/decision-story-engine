@@ -25,7 +25,13 @@ String describeCondition(Condition condition, {required bool spoilers}) {
   };
 }
 
-String describeEffect(Effect effect) => switch (effect) {
+/// Spells out conditions on truths, so it is for the author only.
+String describeEffect(Effect effect) => effect.when == null
+    ? _change(effect)
+    : '${_change(effect)} if '
+          '${describeCondition(effect.when!, spoilers: true)}';
+
+String _change(Effect effect) => switch (effect) {
   SetVar(:final variable, :final value) => '$variable := $value',
   AddVar(:final variable, :final by) =>
     '$variable ${by < 0 ? '−' : '+'} ${by.abs()}',

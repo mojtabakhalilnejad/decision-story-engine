@@ -90,6 +90,17 @@ final class StoryController extends ChangeNotifier {
     _changed();
   }
 
+  /// Goes back to the start of the chapter at [index] of
+  /// [PlayerView.chapters]. The hidden facts and earlier choices stay.
+  void returnToChapter(int index, {required int turn}) {
+    if (_closed) return;
+    final next = _session.returnToChapter(index, turn: turn);
+    if (next == null) return;
+    _session = next;
+    _notice = null;
+    _changed();
+  }
+
   void _changed() {
     _pending = _session.toSave();
     _writing ??= _drain();

@@ -1,10 +1,12 @@
 /// What each issue code means and how to fix it, for a Persian-speaking
 /// author. A test keeps this in step with the codes the validator uses.
 const persianHelp = <String, String>{
+  'E_CHAPTER_ORDER': 'مسیر فقط می‌تواند در همان فصل بماند یا به فصل بعدی برود. ترتیب chapters و فصل این صحنه را بررسی کنید.',
   'E_CHOICE_LEAK': 'شناسه یا متن این گزینه پاسخ را لو می‌دهد. نامی خنثی مثل «go_left» بگذارید.',
   'E_CHOICE_READS_HIDDEN': 'دیده شدن این گزینه به چیزی پنهان وابسته است و بازیکن از آن پاسخ را می‌فهمد. شرط را به سرنخ یا متغیر قابل دیدن وابسته کنید.',
   'E_CONTRACT_VERSION':
       'این بسته برای نسخهٔ دیگری از موتور است. contractVersion را بررسی کنید.',
+  'E_CONTRAST': 'متن با این رنگ‌ها خوانا نیست. نسبت تضاد باید دست‌کم ۴٫۵ به ۱ باشد؛ رنگ متن را روشن‌تر یا زمینه را تیره‌تر کنید.',
   'E_DEAD_END': 'بازیکن می‌تواند به اینجا برسد و دیگر به هیچ پایانی نرسد. راهی به پایان بگذارید.',
   'E_DUPLICATE': 'این شناسه، مسیر یا مقدار دو بار آمده است. یکی را عوض کنید.',
   'E_ENDINGS': 'داستان دست‌کم دو پایان لازم دارد.',

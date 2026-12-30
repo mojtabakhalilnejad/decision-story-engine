@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import 'issues.dart';
 import 'limits.dart';
+import 'liveness.dart';
 import 'model.dart';
 import 'references.dart';
 import 'runtime.dart';
@@ -9,6 +10,8 @@ import 'runtime.dart';
 final class ExplorationReport {
   const ExplorationReport({required this.states, required this.reachedEndings});
 
+  /// Situations checked. Those that differ only in facts nothing reads again
+  /// count once.
   final int states;
 
   /// Ending id to the fewest decisions that reach it.
@@ -16,19 +19,22 @@ final class ExplorationReport {
 }
 
 /// Visits every state the player can reach, trying every random outcome.
-/// [story] must have passed the reference checks.
+/// [story] must have passed the reference checks. Tests turn [merge] off to
+/// compare with the plain walk.
 ({List<Issue> issues, ExplorationReport report}) explore(
   StoryDef story, {
   int maxStates = Limits.exploredStates,
-}) => _Explorer(story, maxStates).run();
+  bool merge = true,
+}) => _Explorer(story, maxStates, merge ? Liveness(story) : null).run();
 
 final class _Node {
-  _Node(this.state, this.cluesAtDecision, this.decisions);
+  _Node(this.state, this.informedAtDecision, this.decisions);
 
   final SceneState state;
 
-  /// What the player knew at their last real decision; null before the first.
-  final Set<String>? cluesAtDecision;
+  /// Truths the player had evidence about at their last real decision; null
+  /// before the first.
+  final Set<String>? informedAtDecision;
   int decisions;
   final List<_Node> parents = [];
 
@@ -42,11 +48,14 @@ final class _TooManyStates implements Exception {
 }
 
 final class _Explorer {
-  _Explorer(this.story, this.maxStates) : _runtime = StoryRuntime(story);
+  _Explorer(this.story, this.maxStates, this._live)
+    : _runtime = StoryRuntime(story);
 
   final StoryDef story;
   final int maxStates;
   final StoryRuntime _runtime;
+  final Liveness? _live;
+  late final _behind = _live?.behind ?? truthsBehindVars(story);
 
   final _issues = <String, Issue>{};
   final _nodes = <String, _Node>{};
@@ -137,19 +146,20 @@ final class _Explorer {
   _Node _visit(
     SceneState state,
     _Node? parent,
-    Set<String>? cluesAtDecision,
+    Set<String>? informedAtDecision,
     int decisions,
   ) {
-    String set(Set<String>? s) =>
-        s == null ? '-' : (s.toList()..sort()).join(',');
-    final key = [
-      state.scene.id,
-      state.vars.values.join(','),
-      state.truths.values.join(','),
-      set(state.cluesBefore),
-      set(cluesAtDecision),
-    ].join('|');
-    final node = _nodes[key] ??= _Node(state, cluesAtDecision, decisions);
+    // Here and not when expanding: a merged state may show other lines.
+    final at = 'scenes/${state.scene.id}';
+    for (final line in state.lines) {
+      _lines.add('$at/lines/${line.id}');
+      if (line.reveal != null) _clues.add(line.reveal!);
+    }
+    final node = _nodes[_key(state, informedAtDecision)] ??= _Node(
+      state,
+      informedAtDecision,
+      decisions,
+    );
     if (_nodes.length > maxStates) throw const _TooManyStates();
     if (parent != null) node.parents.add(parent);
     if (!node.visited && decisions <= node.decisions) {
@@ -163,23 +173,57 @@ final class _Explorer {
     return node;
   }
 
+  /// Equal for states that behave the same from here on.
+  String _key(SceneState state, Set<String>? informedAtDecision) {
+    String all(Iterable<Object> items) =>
+        (items.map((i) => '$i').toList()..sort()).join(',');
+    final id = state.scene.id;
+    final live = _live?.after[id];
+    if (live == null) {
+      return [
+        id,
+        state.vars.values.join(','),
+        state.truths.values.join(','),
+        all(state.cluesBefore),
+        informedAtDecision == null ? '-' : all(informedAtDecision),
+      ].join('|');
+    }
+    final undecided = _live!.undecided[id]!;
+    final routed = _live.routed[id]!;
+    return [
+      id,
+      for (final v in live.vars) state.vars[v],
+      '',
+      for (final t in live.truths) state.truths[t],
+      '',
+      all(state.clues.where(live.clues.contains)),
+      if (routed.isNotEmpty) all(_informed(state.clues).where(routed.contains)),
+      if (undecided.isNotEmpty)
+        informedAtDecision == null
+            ? '-'
+            : all(informedAtDecision.where(undecided.contains)),
+    ].join('|');
+  }
+
+  /// Truths that [clues] hold evidence about.
+  Set<String> _informed(Set<String> clues) => {
+    for (final c in clues)
+      if (_evidence.contains(c)) story.clues[c]!.about,
+  };
+
   void _expand(_Node node) {
     final state = node.state;
     final at = 'scenes/${state.scene.id}';
-    for (final line in state.lines) {
-      _lines.add('$at/lines/${line.id}');
-      if (line.reveal != null) _clues.add(line.reveal!);
-    }
     switch (state.scene.exit) {
       case EndingExit(:final ending):
         _endings.putIfAbsent(ending, () => node.decisions);
       case RouteExit(:final next) && final exit:
-        _checkFair(next, node.cluesAtDecision, '$at/next');
+        _checkFair(next, node.informedAtDecision, '$at/next');
         for (final to in _every(
           (pick) => _runtime.proceed(state, exit, pick),
           maxStates,
         )) {
-          _visit(to, node, node.cluesAtDecision, node.decisions);
+          _visit(to, node, node.informedAtDecision, node.decisions);
         }
       case ChoiceExit(:final choices):
         final open = choices
@@ -188,7 +232,9 @@ final class _Explorer {
         if (open.isEmpty) {
           _error('E_NO_AVAILABLE_CHOICE', at, 'can leave the player stuck');
         }
-        final known = open.length > 1 ? state.clues : node.cluesAtDecision;
+        final known = open.length > 1
+            ? _informed(state.clues)
+            : node.informedAtDecision;
         for (final choice in open) {
           _choices.add('$at/choices/${choice.id}');
           _checkFair(choice.next, known, '$at/choices/${choice.id}/next');
@@ -204,13 +250,15 @@ final class _Explorer {
     }
   }
 
-  void _checkFair(List<RouteDef> routes, Set<String>? known, String at) {
-    if (known == null) return;
-    for (final truth in {for (final r in routes) ...truthsIn(r.when)}) {
-      final informed = known.any(
-        (c) => _evidence.contains(c) && story.clues[c]!.about == truth,
-      );
-      if (!informed) {
+  void _checkFair(List<RouteDef> routes, Set<String>? informed, String at) {
+    if (informed == null) return;
+    for (final truth in {
+      for (final r in routes) ...{
+        ...truthsIn(r.when),
+        for (final v in varsIn(r.when)) ...?_behind[v],
+      },
+    }) {
+      if (!informed.contains(truth)) {
         _error(
           'E_UNFAIR_DECISION',
           at,

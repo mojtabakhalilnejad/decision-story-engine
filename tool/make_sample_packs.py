@@ -256,25 +256,52 @@ PACKAGE = {
 
 TEA = {
     "format": "dse.story", "contractVersion": 1, "packId": "sample_tea", "start": "table",
+    "chapters": [{"id": "afternoon", "title": "عصر", "look": "late_sun"},
+                 {"id": "evening", "title": "غروب", "look": "lamp"}],
+    "looks": [
+        {"id": "late_sun", "background": "#1f1410", "surface": "#2c1d17", "onSurface": "#f7ebdd",
+         "muted": "#cdb7a4", "accent": "#f0a35a", "onAccent": "#241206", "outline": "#8a6a55",
+         "vignette": 25},
+        {"id": "lamp", "background": "#0b0d14", "surface": "#141824", "onSurface": "#eef0f6",
+         "muted": "#a8afc2", "accent": "#e2b85c", "onAccent": "#1c1404", "outline": "#56607a",
+         "vignette": 70},
+    ],
+    "topics": [{"id": "gift", "title": "بستهٔ روی طاقچه"}],
     "variables": [{"id": "mood", "type": "enum", "values": ["quiet", "warm"], "initial": "quiet",
                    "label": "حال مهمانی", "valueLabels": {"quiet": "آرام", "warm": "گرم"}}],
-    "truths": [], "clues": [],
+    "truths": [{"id": "gift_for", "type": "enum", "values": ["me", "neighbour"],
+                "draw": [{"value": "me", "weight": 1}, {"value": "neighbour", "weight": 1}]}],
+    "clues": [
+        {"id": "ribbon", "about": "gift_for", "note": "روبان بسته همان رنگی است که دوست داری.",
+         "topic": "gift", "time": {"order": 2, "label": "عصر، سر سفره"}},
+        {"id": "name_tag", "about": "gift_for", "note": "روی بسته نام همسایه نوشته شده است.",
+         "topic": "gift", "time": {"order": 2, "label": "عصر، سر سفره"}},
+        {"id": "promise", "about": "gift_for", "note": "صبح بسته را از بازار خریده است.",
+         "topic": "gift", "source": "aunt", "time": {"order": 1, "label": "صبح، بازار"}},
+    ],
     "characters": [{"id": "aunt", "name": "خاله پری", "portraits": {"calm": "aunt_calm"}}],
     "scenes": [
-        {"id": "table", "background": "bg_table", "lines": [
+        {"id": "table", "chapter": "afternoon", "background": "bg_table", "lines": [
             line("set", "سفره پهن است و خاله پری تازه نشسته."),
             line("ask", "راهِ گرمی بود. چه داری؟", "aunt", "calm"),
         ], "choices": [
             choice("pour_tea", "چای می‌ریزم", to("chat"), effects=[{"set": "mood", "value": "warm"}]),
             choice("bring_sherbet", "شربت می‌آورم", to("chat")),
         ]},
-        {"id": "chat", "background": "bg_table", "lines": [
+        {"id": "chat", "chapter": "afternoon", "background": "bg_table", "lines": [
             line("sip", "خاله پری جرعه‌ای می‌نوشد."),
+            line("see_ribbon", "چشمت به بستهٔ روی طاقچه می‌افتد. روبانش سبز است.",
+                 cond=when("truth", "gift_for", "me"), reveal="ribbon"),
+            line("see_tag", "چشمت به بستهٔ روی طاقچه می‌افتد. نامی روی آن است.",
+                 cond=when("truth", "gift_for", "neighbour"), reveal="name_tag"),
             line("story", "بنشین تا یک خاطره بگویم.", "aunt", "calm", when("var", "mood", "warm")),
         ], "next": to(("long_visit", when("var", "mood", "warm")), "short_visit")},
-        {"id": "long_visit", "background": "bg_table",
-         "lines": [line("late", "تا غروب حرف می‌زنید.")], "ending": "stayed"},
-        {"id": "short_visit", "background": "bg_table",
+        {"id": "long_visit", "chapter": "evening", "background": "bg_table", "lines": [
+            line("dusk", "چراغ را روشن می‌کنی."),
+            line("late", "تا غروب حرف می‌زنید."),
+            line("market", "آن بسته را صبح از بازار خریدم.", "aunt", "calm", reveal="promise"),
+        ], "ending": "stayed"},
+        {"id": "short_visit", "chapter": "evening", "background": "bg_table",
          "lines": [line("soon", "خنک که شد، بلند می‌شود.")], "ending": "left_early"},
     ],
     "endings": [
@@ -289,12 +316,12 @@ def media(id, alt):
     return {"id": id, "kind": kind, "path": f"media/{id}.webp", "alt": alt}
 
 
-def write(root, story, title, items):
+def write(root, story, version, title, items):
     folder = root / story["packId"]
     (folder / "media").mkdir(parents=True, exist_ok=True)
     manifest = {
         "format": "dse.manifest", "contractVersion": 1, "packId": story["packId"],
-        "packVersion": "0.1.0", "title": title, "locale": "fa", "classification": "synthetic",
+        "packVersion": version, "title": title, "locale": "fa", "classification": "synthetic",
         "story": {}, "media": [media(id, alt) for id, alt, _ in items],
     }
     for id, _, draw in items:
@@ -306,7 +333,7 @@ def write(root, story, title, items):
 
 def main():
     root = pathlib.Path(sys.argv[1])
-    write(root, PACKAGE, "بستهٔ بی‌نام", [
+    write(root, PACKAGE, "0.1.0", "بستهٔ بی‌نام", [
         ("bg_lobby", "راهروی ورودی ساختمان با صندوق‌های پست و یک بسته روی زمین", lobby),
         ("bg_landing", "پاگرد پله‌ها با پنجره و چند گلدان", landing),
         ("mina_calm", "مینا، زنی با روسری آبی و عینک",
@@ -314,7 +341,7 @@ def main():
         ("kaveh_calm", "کاوه، مردی با ریش کوتاه و پیراهن سبز",
          lambda p: person(p, "#c98f69", "#5d7a4c", "#3a2a22", beard=True, mouth=3)),
     ])
-    write(root, TEA, "یک استکان", [
+    write(root, TEA, "0.2.0", "یک استکان", [
         ("bg_table", "سفره با قوری و دو استکان چای", table),
         ("aunt_calm", "خاله پری با روسری نارنجی",
          lambda p: person(p, "#dcae8c", "#39545c", "#c2743a", scarf=True, mouth=2)),

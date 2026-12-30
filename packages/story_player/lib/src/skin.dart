@@ -1,29 +1,76 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:story_engine/story_engine.dart';
 
+/// Colors of a skin. [muted] text must keep 4.5:1 on [surface] and
+/// [background].
+final class SkinColors {
+  const SkinColors({
+    required this.background,
+    required this.surface,
+    required this.onSurface,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.outline,
+  });
+
+  factory SkinColors.ofLook(LookView look) {
+    Color opaque(int rgb) => Color(0xFF000000 | rgb);
+    return SkinColors(
+      background: opaque(look.background),
+      surface: opaque(look.surface),
+      onSurface: opaque(look.onSurface),
+      muted: opaque(look.muted),
+      accent: opaque(look.accent),
+      onAccent: opaque(look.onAccent),
+      outline: opaque(look.outline),
+    );
+  }
+
+  final Color background;
+  final Color surface;
+  final Color onSurface;
+  final Color muted;
+  final Color accent;
+  final Color onAccent;
+  final Color outline;
+}
+
 /// Look of the player. Subclass it to change colors, or override
 /// [buildDialogue] and [buildChoice] to change shapes.
+///
+/// A story may ask for its own colors in a chapter or scene. They replace
+/// [ownColors]; the shapes stay the skin's.
 ///
 /// The player wraps both in its own semantics and tap handling, so a skin
 /// cannot remove a screen reader label or a tap target.
 abstract class StorySkin {
-  const StorySkin();
+  const StorySkin({this.look});
+
+  final LookView? look;
+
+  /// This skin in the colors of [look], or in its own when that is null.
+  StorySkin withLook(LookView? look);
 
   String get name;
-  Brightness get brightness;
+  SkinColors get ownColors;
+
+  SkinColors get colors => look == null ? ownColors : SkinColors.ofLook(look!);
+  Brightness get brightness =>
+      ThemeData.estimateBrightnessForColor(colors.background);
 
   /// Behind the whole screen.
-  Color get background;
+  Color get background => colors.background;
 
   /// Behind dialogue, choices and sheets.
-  Color get surface;
-  Color get onSurface;
+  Color get surface => colors.surface;
+  Color get onSurface => colors.onSurface;
 
-  /// Secondary text; must keep 4.5:1 on [surface] and [background].
-  Color get muted;
-  Color get accent;
-  Color get onAccent;
-  Color get outline;
+  /// Secondary text.
+  Color get muted => colors.muted;
+  Color get accent => colors.accent;
+  Color get onAccent => colors.onAccent;
+  Color get outline => colors.outline;
   double get radius;
   String get fontFamily => 'packages/story_player/Vazirmatn';
 
@@ -152,52 +199,44 @@ abstract class StorySkin {
 
 /// Dark petrol walls and one warm lamp.
 final class NightCorridorSkin extends StorySkin {
-  const NightCorridorSkin();
+  const NightCorridorSkin({super.look});
 
+  @override
+  NightCorridorSkin withLook(LookView? look) => NightCorridorSkin(look: look);
   @override
   String get name => 'شبِ راهرو';
   @override
-  Brightness get brightness => Brightness.dark;
-  @override
-  Color get background => const Color(0xFF0E1C22);
-  @override
-  Color get surface => const Color(0xFF182B33);
-  @override
-  Color get onSurface => const Color(0xFFF3EEE3);
-  @override
-  Color get muted => const Color(0xFFB2C0C2);
-  @override
-  Color get accent => const Color(0xFFF0B65A);
-  @override
-  Color get onAccent => const Color(0xFF23180A);
-  @override
-  Color get outline => const Color(0xFF6B8890);
+  SkinColors get ownColors => const SkinColors(
+    background: Color(0xFF0E1C22),
+    surface: Color(0xFF182B33),
+    onSurface: Color(0xFFF3EEE3),
+    muted: Color(0xFFB2C0C2),
+    accent: Color(0xFFF0B65A),
+    onAccent: Color(0xFF23180A),
+    outline: Color(0xFF6B8890),
+  );
   @override
   double get radius => 16;
 }
 
 /// A ruled school notebook: light paper, square corners, numbered choices.
 final class PaperNotebookSkin extends StorySkin {
-  const PaperNotebookSkin();
+  const PaperNotebookSkin({super.look});
 
+  @override
+  PaperNotebookSkin withLook(LookView? look) => PaperNotebookSkin(look: look);
   @override
   String get name => 'دفتر کاغذی';
   @override
-  Brightness get brightness => Brightness.light;
-  @override
-  Color get background => const Color(0xFFEFE8D8);
-  @override
-  Color get surface => const Color(0xFFFBF7EC);
-  @override
-  Color get onSurface => const Color(0xFF23262E);
-  @override
-  Color get muted => const Color(0xFF55585F);
-  @override
-  Color get accent => const Color(0xFF8C2F39);
-  @override
-  Color get onAccent => const Color(0xFFFFFFFF);
-  @override
-  Color get outline => const Color(0xFF7D7767);
+  SkinColors get ownColors => const SkinColors(
+    background: Color(0xFFEFE8D8),
+    surface: Color(0xFFFBF7EC),
+    onSurface: Color(0xFF23262E),
+    muted: Color(0xFF55585F),
+    accent: Color(0xFF8C2F39),
+    onAccent: Color(0xFFFFFFFF),
+    outline: Color(0xFF7D7767),
+  );
   @override
   double get radius => 2;
 

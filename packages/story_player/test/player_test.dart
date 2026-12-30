@@ -241,6 +241,117 @@ void main() {
     });
   });
 
+  group('chapters', () {
+    Color backdrop(WidgetTester tester) =>
+        Theme.of(tester.element(find.text('ادامه').hitTestable()))
+            .scaffoldBackgroundColor;
+
+    testWidgets('open with their title and color the screen', (tester) async {
+      await pumpGame(tester, await openGame(pack: chapterPack()));
+      expect(find.text('فصل ۱: باران'), findsOneWidget);
+      expect(backdrop(tester), const Color(0xFF0B1014));
+      await tapOn(tester, find.text('ادامه'));
+      expect(find.text('فصل ۱: باران'), findsNothing);
+      await tapOn(tester, find.text('ادامه'));
+      await tapOn(tester, find.text('ادامه'));
+      expect(find.text('فصل ۲: صبح'), findsOneWidget);
+      // No look of its own, so the skin's colors are back.
+      expect(
+        Theme.of(tester.element(find.text('فصل ۲: صبح')))
+            .scaffoldBackgroundColor,
+        const NightCorridorSkin().background,
+      );
+    });
+
+    testWidgets('the notebook has sections, sources, times and news', (
+      tester,
+    ) async {
+      await pumpGame(tester, await openGame(pack: chapterPack()));
+      Badge badge() => tester.widget<Badge>(find.byType(Badge));
+      expect(badge().isLabelVisible, isFalse);
+      await tapOn(tester, find.text('ادامه'));
+      await tapOn(tester, find.text('ادامه'));
+      expect(badge().isLabelVisible, isTrue);
+      await tapOn(tester, find.byTooltip('دفترچهٔ سرنخ‌ها'));
+      expect(find.text('آن شب'), findsOneWidget);
+      expect(find.text('دیگر سرنخ‌ها'), findsOneWidget);
+      expect(find.text('تازه، به گفتهٔ سارا، سه‌شنبه، ۲۱:۴۰'), findsOneWidget);
+      await tapOn(tester, find.byTooltip('بستن'));
+      await tapOn(tester, find.text('ادامه'));
+      expect(badge().isLabelVisible, isFalse);
+      await tapOn(tester, find.byTooltip('خط زمانی'));
+      expect(find.text('سه‌شنبه، ۲۱:۴۰'), findsOneWidget);
+      expect(find.text('به گفتهٔ سارا'), findsOneWidget);
+      expect(find.text('رد کفش روی گل بود.'), findsNothing);
+    });
+
+    testWidgets('the player can go back to one, after confirming', (
+      tester,
+    ) async {
+      final store = MemorySaveStore();
+      final game = await openGame(pack: chapterPack(), store: store);
+      await pumpGame(tester, game);
+      for (var i = 0; i < 3; i++) {
+        await tapOn(tester, find.text('ادامه'));
+      }
+      await tapOn(tester, find.text('می‌روم'));
+      await tapOn(tester, find.text('بازگشت به آغاز یک فصل'));
+      final row = find.textContaining('شرایط پنهان داستان');
+      expect(
+        DefaultTextStyle.of(tester.element(row)).style.fontFamily,
+        const NightCorridorSkin().fontFamily,
+      );
+      await tapOn(tester, find.text('فصل ۲: صبح'));
+      await tapOn(tester, find.text('ادامهٔ بازی فعلی'));
+      expect(find.text('پایان: درِ باز'), findsOneWidget);
+
+      await tapOn(tester, find.byTooltip('شروع دوباره'));
+      await tapOn(tester, find.text('بازگشت به آغاز یک فصل').last);
+      await tapOn(tester, find.text('فصل ۲: صبح'));
+      await tapOn(tester, find.text('بازگشت به این فصل'));
+      expect(find.text('می‌مانم'), findsOneWidget);
+      await game.flush();
+      final again = await openGame(pack: chapterPack(), store: store);
+      expect(again.view.choices, hasLength(2));
+      expect(again.view.chapters, hasLength(2));
+    });
+
+    testWidgets('a story without them shows none of it', (tester) async {
+      await pumpGame(tester, await openGame());
+      expect(find.textContaining('فصل'), findsNothing);
+      expect(find.byTooltip('خط زمانی'), findsNothing);
+      await tapOn(tester, find.byTooltip('شروع دوباره'));
+      expect(find.text('بازگشت به آغاز یک فصل'), findsNothing);
+    });
+
+    for (final skin in _skins) {
+      testWidgets('${skin.runtimeType} fits a small screen in large text', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pumpGame(
+          tester,
+          await openGame(pack: chapterPack()),
+          skin: skin,
+          textScale: 2,
+        );
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await tapOn(tester, find.text('ادامه'));
+        await tapOn(tester, find.byTooltip('خط زمانی'));
+        await tapOn(tester, find.byTooltip('بستن'));
+        await tapOn(tester, find.byTooltip('دفترچهٔ سرنخ‌ها'));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+        await tapOn(tester, find.byTooltip('بستن'));
+        await tapOn(tester, find.byTooltip('شروع دوباره'));
+        await tapOn(tester, find.text('بازگشت به آغاز یک فصل'));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        semantics.dispose();
+      });
+    }
+  });
+
   group('fast taps', () {
     testWidgets('two taps on one choice do not decide the next scene', (
       tester,

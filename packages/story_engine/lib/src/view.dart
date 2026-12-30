@@ -53,6 +53,64 @@ final class StatusView {
   final int? max;
 }
 
+/// A clue in the player's notebook.
+final class NoteView {
+  const NoteView({
+    required this.text,
+    this.topic,
+    this.sourceName,
+    this.timeLabel,
+    this.isNew = false,
+  });
+
+  final String text;
+
+  /// Title of its notebook section.
+  final String? topic;
+
+  /// Whose claim it is. Null when the player saw it themselves.
+  final String? sourceName;
+
+  /// When it happened, for example `سه‌شنبه، ۲۱:۴۰`.
+  final String? timeLabel;
+
+  /// Learned in the current scene.
+  final bool isNew;
+}
+
+final class ChapterView {
+  const ChapterView({required this.number, required this.title});
+
+  /// Counts from 1.
+  final int number;
+  final String title;
+}
+
+/// Colors as 0xRRGGBB, already checked for contrast.
+final class LookView {
+  const LookView({
+    required this.background,
+    required this.surface,
+    required this.onSurface,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.outline,
+    required this.vignette,
+  });
+
+  final int background;
+  final int surface;
+  final int onSurface;
+  final int muted;
+  final int accent;
+  final int onAccent;
+  final int outline;
+
+  /// Darkness at the edges of the picture, 0 to 100.
+  final int vignette;
+}
+
 final class EndingView {
   const EndingView({required this.title, required this.text});
   final String title;
@@ -75,6 +133,10 @@ final class PlayerView {
     required this.status,
     required this.notes,
     required this.ending,
+    this.timeline = const [],
+    this.chapters = const [],
+    this.opensChapter = false,
+    this.look,
   });
 
   /// Names this exact moment of the game. Actions take it back, so a tap meant
@@ -89,7 +151,20 @@ final class PlayerView {
   final List<ChoiceView> choices;
   final List<StatusView> status;
 
-  /// Notebook entries for the clues found so far, in story order.
-  final List<String> notes;
+  /// Notebook entries for the clues found so far, by topic and in story order.
+  final List<NoteView> notes;
+
+  /// Those of [notes] that have a time, earliest first.
+  final List<NoteView> timeline;
+
+  /// Chapters entered so far; the last one is running. Empty for a story
+  /// without chapters.
+  final List<ChapterView> chapters;
+
+  /// True on the first line of a chapter.
+  final bool opensChapter;
+
+  /// Colors the story asks for here, if any.
+  final LookView? look;
   final EndingView? ending;
 }

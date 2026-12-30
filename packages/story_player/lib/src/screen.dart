@@ -6,6 +6,8 @@ import 'package:story_engine/story_engine.dart';
 import 'controller.dart';
 import 'skin.dart';
 
+enum _Restart { sameSeed, newGame, chapter }
+
 /// Plays one story. The caller owns and disposes [controller].
 class StoryPlayerScreen extends StatefulWidget {
   const StoryPlayerScreen({
@@ -25,7 +27,9 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
   final _currentLine = GlobalKey();
 
   StoryController get _game => widget.controller;
-  StorySkin get _skin => widget.skin;
+
+  /// In the colors the story asks for now; set by every build.
+  late StorySkin _skin;
 
   @override
   void initState() {
@@ -55,6 +59,7 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final view = _game.view;
+    _skin = widget.skin.withLook(view.look);
     return Theme(
       data: _skin.theme,
       child: Directionality(
@@ -102,21 +107,45 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
       ),
       IconButton(
         tooltip: 'دفترچهٔ سرنخ‌ها',
-        icon: const Icon(Icons.menu_book_outlined),
+        icon: Badge(
+          isLabelVisible: view.notes.any((n) => n.isNew),
+          backgroundColor: _skin.accent,
+          child: const Icon(Icons.menu_book_outlined),
+        ),
         onPressed: () => _showNotes(context),
       ),
+      if (_hasTimeline)
+        IconButton(
+          tooltip: 'خط زمانی',
+          icon: const Icon(Icons.schedule),
+          onPressed: () => _showTimeline(context),
+        ),
       IconButton(
         tooltip: 'وضعیت و رابطه‌ها',
         icon: const Icon(Icons.people_outline),
         onPressed: () => _showStatus(context),
       ),
-      PopupMenuButton<bool>(
+      PopupMenuButton<_Restart>(
         tooltip: 'شروع دوباره',
         icon: const Icon(Icons.replay),
-        onSelected: (sameSeed) => _confirmRestart(context, sameSeed),
-        itemBuilder: (_) => const [
-          PopupMenuItem(value: true, child: Text('از نو با همین شرایط')),
-          PopupMenuItem(value: false, child: Text('بازی تازه')),
+        onSelected: (chosen) => switch (chosen) {
+          _Restart.chapter => _showChapters(context),
+          _ => _confirmRestart(context, chosen == _Restart.sameSeed),
+        },
+        itemBuilder: (_) => [
+          if (view.chapters.isNotEmpty)
+            const PopupMenuItem(
+              value: _Restart.chapter,
+              child: Text('بازگشت به آغاز یک فصل'),
+            ),
+          const PopupMenuItem(
+            value: _Restart.sameSeed,
+            child: Text('از نو با همین شرایط'),
+          ),
+          const PopupMenuItem(
+            value: _Restart.newGame,
+            child: Text('بازی تازه'),
+          ),
         ],
       ),
     ],
@@ -166,6 +195,19 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
               child: _media(id, BoxFit.contain),
             ),
           ),
+        if (view.look case LookView(:final vignette) when vignette > 0)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: 1,
+                stops: const [0.35, 1],
+                colors: [
+                  Colors.transparent,
+                  Colors.black.withValues(alpha: vignette / 100),
+                ],
+              ),
+            ),
+          ),
       ],
     ),
   );
@@ -210,6 +252,7 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (_game.notice case final notice?) _notice(notice),
+              if (view.opensChapter) _chapterTitle(view.chapters.last),
               for (final line in view.history) _pastLine(line),
               _line(view.line),
               if (_game.isFull && view.ending == null) _tooLong(),
@@ -259,6 +302,27 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
           onPressed: _game.dismissNotice,
         ),
       ],
+    ),
+  );
+
+  static String _chapterName(ChapterView chapter) =>
+      'فصل ${persianDigits(chapter.number)}: ${chapter.title}';
+
+  Widget _chapterTitle(ChapterView chapter) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: _heading(_chapterName(chapter), size: 20),
+  );
+
+  Widget _heading(String text, {double size = 16}) => Semantics(
+    header: true,
+    child: Text(
+      text,
+      style: TextStyle(
+        color: _skin.accent,
+        fontSize: size,
+        height: 1.6,
+        fontWeight: FontWeight.bold,
+      ),
     ),
   );
 
@@ -362,12 +426,86 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
       onPressed: () => _game.restart(turn: turn, sameSeed: true),
       child: const Text('از نو با همین شرایط'),
     ),
+    if (_game.view.chapters.length > 1) ...[
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: () => _showChapters(context),
+        child: const Text('بازگشت به آغاز یک فصل'),
+      ),
+    ],
   ];
 
-  void _showNotes(BuildContext context) => _sheet(context, 'سرنخ‌ها', [
-    for (final note in _game.view.notes) _sheetRow(note),
-    if (_game.view.notes.isEmpty) _sheetRow('هنوز سرنخی پیدا نکرده‌اید.'),
+  void _showNotes(BuildContext context) {
+    final notes = _game.view.notes;
+    _sheet(context, 'سرنخ‌ها', [
+      for (final (i, note) in notes.indexed) ...[
+        if (i == 0 ? note.topic != null : note.topic != notes[i - 1].topic)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _heading(note.topic ?? 'دیگر سرنخ‌ها'),
+          ),
+        _note(note, [if (note.isNew) 'تازه', ?_source(note), ?note.timeLabel]),
+      ],
+      if (notes.isEmpty) _sheetRow('هنوز سرنخی پیدا نکرده‌اید.'),
+    ]);
+  }
+
+  /// The same for every state of the game, so it gives nothing away.
+  late final _hasTimeline = _game.pack.story.clues.values.any(
+    (clue) => clue.time != null,
+  );
+
+  void _showTimeline(BuildContext context) => _sheet(context, 'خط زمانی', [
+    for (final note in _game.view.timeline) ...[
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: _heading(note.timeLabel!),
+      ),
+      _note(note, [?_source(note)]),
+    ],
+    if (_game.view.timeline.isEmpty) _sheetRow('هنوز زمان چیزی را نمی‌دانید.'),
   ]);
+
+  static String? _source(NoteView note) =>
+      note.sourceName == null ? null : 'به گفتهٔ ${note.sourceName}';
+
+  Widget _note(NoteView note, List<String> about) => MergeSemantics(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sheetRow(note.text),
+        if (about.isNotEmpty)
+          Text(
+            about.join('، '),
+            style: TextStyle(color: _skin.muted, fontSize: 14, height: 1.6),
+          ),
+      ],
+    ),
+  );
+
+  void _showChapters(BuildContext context) {
+    final view = _game.view;
+    _sheet(context, 'بازگشت به آغاز یک فصل', [
+      _sheetRow('شرایط پنهان داستان و تصمیم‌های پیش از آن فصل می‌مانند.'),
+      for (final (i, chapter) in view.chapters.indexed)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: OutlinedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              if (await _confirm(
+                _chapterName(chapter),
+                'هر چه از آغاز این فصل به بعد پیش آمده پاک می‌شود.',
+                'بازگشت به این فصل',
+              )) {
+                _game.returnToChapter(i, turn: view.turn);
+              }
+            },
+            child: Text(_chapterName(chapter), textAlign: TextAlign.center),
+          ),
+        ),
+    ]);
+  }
 
   void _showStatus(
     BuildContext context,
@@ -417,41 +555,45 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
       isScrollControlled: true,
       backgroundColor: _skin.surface,
       builder: (context) => _inSkin(
-        SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: TextStyle(
-                              color: _skin.accent,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
+        // The sheet's own material may have been given the app's theme.
+        Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: TextStyle(
+                                color: _skin.accent,
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'بستن',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ],
-                  ),
-                  ...rows,
-                ],
+                        IconButton(
+                          tooltip: 'بستن',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ],
+                    ),
+                    ...rows,
+                  ],
+                ),
               ),
             ),
           ),
@@ -462,17 +604,26 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
 
   Future<void> _confirmRestart(BuildContext context, bool sameSeed) async {
     final turn = _game.view.turn;
+    if (await _confirm(
+      sameSeed ? 'از نو با همین شرایط' : 'بازی تازه',
+      sameSeed
+          ? 'بازی فعلی پاک می‌شود و همین داستان با همین شرایط از اول شروع می‌شود.'
+          : 'بازی فعلی پاک می‌شود. ممکن است این بار ماجرا فرق داشته باشد.',
+      'شروع دوباره',
+    )) {
+      _game.restart(turn: turn, sameSeed: sameSeed);
+    }
+  }
+
+  /// False as well when this screen has gone in the meantime.
+  Future<bool> _confirm(String title, String text, String action) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => _inSkin(
         AlertDialog(
           scrollable: true,
-          title: Text(sameSeed ? 'از نو با همین شرایط' : 'بازی تازه'),
-          content: Text(
-            sameSeed
-                ? 'بازی فعلی پاک می‌شود و همین داستان با همین شرایط از اول شروع می‌شود.'
-                : 'بازی فعلی پاک می‌شود. ممکن است این بار ماجرا فرق داشته باشد.',
-          ),
+          title: Text(title),
+          content: Text(text),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -480,14 +631,12 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('شروع دوباره'),
+              child: Text(action),
             ),
           ],
         ),
       ),
     );
-    if (confirmed == true && mounted) {
-      _game.restart(turn: turn, sameSeed: sameSeed);
-    }
+    return confirmed == true && mounted;
   }
 }

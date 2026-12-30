@@ -120,12 +120,79 @@ final class TruthDef {
 
 /// Something the player can learn about a truth.
 final class ClueDef {
-  const ClueDef({required this.id, required this.about, required this.note});
+  const ClueDef({
+    required this.id,
+    required this.about,
+    required this.note,
+    this.topic,
+    this.source,
+    this.time,
+  });
   final String id;
   final String about;
 
   /// Text shown in the player's notebook.
   final String note;
+
+  /// Notebook section.
+  final String? topic;
+
+  /// Character whose claim this is. Null when the player saw it themselves.
+  final String? source;
+
+  /// Place on the timeline, for a clue about when something happened.
+  final ClueTime? time;
+}
+
+final class ClueTime {
+  const ClueTime(this.order, this.label);
+
+  /// Sorts the timeline; never shown.
+  final int order;
+  final String label;
+}
+
+/// A section of the player's notebook.
+final class TopicDef {
+  const TopicDef({required this.id, required this.title});
+  final String id;
+  final String title;
+}
+
+/// Part of the story, in play order. Routes never lead to an earlier chapter.
+final class ChapterDef {
+  const ChapterDef({required this.id, required this.title, this.look});
+  final String id;
+  final String title;
+
+  /// Look of its scenes, unless a scene names its own.
+  final String? look;
+}
+
+/// Colors as 0xRRGGBB. The validator keeps the text readable.
+final class LookDef {
+  const LookDef({
+    required this.id,
+    required this.background,
+    required this.surface,
+    required this.onSurface,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.outline,
+    required this.vignette,
+  });
+  final String id;
+  final int background;
+  final int surface;
+  final int onSurface;
+  final int muted;
+  final int accent;
+  final int onAccent;
+  final int outline;
+
+  /// Darkness at the edges of the picture, 0 to 100.
+  final int vignette;
 }
 
 final class CharacterDef {
@@ -182,26 +249,27 @@ final class ClueTest extends Condition {
 }
 
 sealed class Effect {
-  const Effect();
+  const Effect(this.variable, {this.when});
+  final String variable;
+
+  /// Skips the effect when it fails. Sees the effects before it.
+  final Condition? when;
 }
 
 final class SetVar extends Effect {
-  const SetVar(this.variable, this.value);
-  final String variable;
+  const SetVar(super.variable, this.value, {super.when});
   final Object value;
 }
 
 /// Adds to an integer variable and clamps to its range.
 final class AddVar extends Effect {
-  const AddVar(this.variable, this.by);
-  final String variable;
+  const AddVar(super.variable, this.by, {super.when});
   final int by;
 }
 
 /// Draws a value from the seeded generator.
 final class RollVar extends Effect {
-  const RollVar(this.variable, this.outcomes);
-  final String variable;
+  const RollVar(super.variable, this.outcomes, {super.when});
   final List<Outcome> outcomes;
 }
 
@@ -280,9 +348,15 @@ final class SceneDef {
     required this.onEnter,
     required this.lines,
     required this.exit,
+    this.chapter,
+    this.look,
   });
   final String id;
   final String background;
+
+  /// Set on every scene of a story with chapters.
+  final String? chapter;
+  final String? look;
   final List<Effect> onEnter;
   final List<LineDef> lines;
   final SceneExit exit;
@@ -305,6 +379,9 @@ final class StoryDef {
     required this.characters,
     required this.scenes,
     required this.endings,
+    this.chapters = const {},
+    this.looks = const {},
+    this.topics = const {},
   });
   final String packId;
   final String start;
@@ -314,4 +391,11 @@ final class StoryDef {
   final Map<String, CharacterDef> characters;
   final Map<String, SceneDef> scenes;
   final Map<String, EndingDef> endings;
+
+  /// In play order; empty for a story without chapters.
+  final Map<String, ChapterDef> chapters;
+  final Map<String, LookDef> looks;
+
+  /// In notebook order.
+  final Map<String, TopicDef> topics;
 }

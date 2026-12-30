@@ -34,7 +34,7 @@ MARKER = "dse-game.json"
 
 # The same numbers as packages/story_engine/lib/src/limits.dart; a test compares.
 MANIFEST_BYTES = 64 * 1024
-STORY_BYTES = 1024 * 1024
+STORY_BYTES = 4 * 1024 * 1024
 MEDIA_FILES = 200
 MEDIA_FILE_BYTES = 300 * 1024
 MEDIA_TOTAL_BYTES = 8 * 1024 * 1024

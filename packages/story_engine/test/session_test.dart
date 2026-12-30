@@ -56,7 +56,7 @@ void main() {
     for (var seed = 0; seed < 50; seed++) {
       final s = StorySession.start(pack, seed: seed);
       toChoice(s);
-      notes.addAll(s.view.notes);
+      notes.addAll(s.view.notes.map((n) => n.text));
       s.pick(2);
       endings.add(s.view.ending!.title);
     }
