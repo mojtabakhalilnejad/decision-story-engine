@@ -43,6 +43,12 @@ abstract final class Limits {
   static const exploredStates = 500000;
   static const initialStates = 256;
 
+  /// Steps from one state to the next the explorer may try, over the whole
+  /// story and for every random outcome, also when they end in a known state.
+  /// It keeps at most one link and one queue entry for each, so this bounds its
+  /// time and memory where [exploredStates] alone does not.
+  static const exploredTransitions = 2000000;
+
   static const saveBytes = 1024 * 1024;
 
   /// Scenes one game may enter after its first, by a decision or without one.

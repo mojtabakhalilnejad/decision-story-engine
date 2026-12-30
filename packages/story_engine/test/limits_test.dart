@@ -74,6 +74,14 @@ void main() {
     expect(restored.isFinished, isTrue);
   });
 
+  test('the order of the scenes does not matter', () {
+    final story = corridor();
+    story['scenes'] = (story['scenes']! as List<Object?>).reversed.toList();
+    final result = validatePack(packFiles(editStory: (s) => s.addAll(story)));
+    expect(result.isValid, isTrue);
+    expect(result.report!.reachedEndings['end_far'], Limits.scenes - 2);
+  });
+
   /// Twenty independent flags give a million states, if anything reads them.
   ValidationResult flags({required bool read}) => validatePack(
     packFiles(

@@ -3,6 +3,8 @@
 /// keeps a long story small enough to check completely. Not exported.
 library;
 
+import 'dart:collection';
+
 import 'model.dart';
 import 'references.dart';
 
@@ -32,14 +34,24 @@ final class Live {
 /// All sets are supersets of what is needed, so merging is always sound.
 final class Liveness {
   Liveness(this.story) {
-    var changed = true;
-    // Backwards converges in a few rounds, as most routes lead forwards.
-    final scenes = story.scenes.values.toList().reversed;
-    while (changed) {
-      changed = false;
-      for (final scene in scenes) {
-        changed = _update(scene) || changed;
+    final leadHere = <String, Set<String>>{};
+    for (final scene in story.scenes.values) {
+      final routes = switch (scene.exit) {
+        ChoiceExit(:final choices) => choices.expand((c) => c.next),
+        RouteExit(:final next) => next,
+        EndingExit() => const <RouteDef>[],
+      };
+      for (final route in routes) {
+        (leadHere[route.to] ??= {}).add(scene.id);
       }
+    }
+    // A scene is done again only when one it leads to has changed, so the order
+    // the author wrote them in does not matter.
+    final waiting = LinkedHashSet.of(story.scenes.keys.toList().reversed);
+    while (waiting.isNotEmpty) {
+      final id = waiting.first;
+      waiting.remove(id);
+      if (_update(story.scenes[id]!)) waiting.addAll(leadHere[id] ?? const {});
     }
   }
 

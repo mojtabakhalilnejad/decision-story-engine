@@ -8,11 +8,22 @@ import 'references.dart';
 import 'runtime.dart';
 
 final class ExplorationReport {
-  const ExplorationReport({required this.states, required this.reachedEndings});
+  const ExplorationReport({
+    required this.states,
+    required this.transitions,
+    required this.links,
+    required this.reachedEndings,
+  });
 
   /// Situations checked. Those that differ only in facts nothing reads again
   /// count once.
   final int states;
+
+  /// Steps tried, once for each random outcome.
+  final int transitions;
+
+  /// Different pairs of a state and one that follows it.
+  final int links;
 
   /// Ending id to the fewest decisions that reach it.
   final Map<String, int> reachedEndings;
@@ -24,8 +35,14 @@ final class ExplorationReport {
 ({List<Issue> issues, ExplorationReport report}) explore(
   StoryDef story, {
   int maxStates = Limits.exploredStates,
+  int maxTransitions = Limits.exploredTransitions,
   bool merge = true,
-}) => _Explorer(story, maxStates, merge ? Liveness(story) : null).run();
+}) => _Explorer(
+  story,
+  maxStates,
+  maxTransitions,
+  merge ? Liveness(story) : null,
+).run();
 
 final class _Node {
   _Node(this.state, this.informedAtDecision, this.decisions);
@@ -36,10 +53,10 @@ final class _Node {
   /// before the first.
   final Set<String>? informedAtDecision;
   int decisions;
-  final List<_Node> parents = [];
+  final Set<_Node> parents = {};
 
   /// Open choice id to the states it can lead to.
-  final Map<String, List<_Node>> byChoice = {};
+  final Map<String, Set<_Node>> byChoice = {};
   bool visited = false;
 }
 
@@ -48,15 +65,17 @@ final class _TooManyStates implements Exception {
 }
 
 final class _Explorer {
-  _Explorer(this.story, this.maxStates, this._live)
+  _Explorer(this.story, this.maxStates, this.maxTransitions, this._live)
     : _runtime = StoryRuntime(story);
 
   final StoryDef story;
   final int maxStates;
+  final int maxTransitions;
   final StoryRuntime _runtime;
   final Liveness? _live;
   late final _behind = _live?.behind ?? truthsBehindVars(story);
 
+  int _transitions = 0;
   final _issues = <String, Issue>{};
   final _nodes = <String, _Node>{};
   final _queue = Queue<_Node>();
@@ -74,8 +93,12 @@ final class _Explorer {
   ({List<Issue> issues, ExplorationReport report}) run() {
     var complete = true;
     try {
-      final starts = _every(_runtime.start, Limits.initialStates).toList();
-      final roots = [for (final s in starts) _visit(s, null, null, 0)];
+      var draws = 0;
+      final roots = <_Node>{};
+      for (final start in _every(_runtime.start)) {
+        if (++draws > Limits.initialStates) throw const _TooManyStates();
+        roots.add(_visit(start, null, null, 0));
+      }
       while (_queue.isNotEmpty) {
         final node = _queue.removeFirst();
         if (node.visited) continue;
@@ -89,7 +112,8 @@ final class _Explorer {
       _error(
         'E_STATE_SPACE',
         'story.json',
-        'too many reachable states to verify; reduce variables or loops',
+        'too many states or random outcomes to verify; reduce lasting facts, '
+            'rolls or loops',
       );
     }
     if (complete) _checkReached();
@@ -97,6 +121,8 @@ final class _Explorer {
       issues: _issues.values.toList(),
       report: ExplorationReport(
         states: _nodes.length,
+        transitions: _transitions,
+        links: _nodes.values.fold(0, (sum, n) => sum + n.parents.length),
         reachedEndings: Map.unmodifiable(_endings),
       ),
     );
@@ -118,15 +144,14 @@ final class _Explorer {
     };
   }
 
-  /// Runs [transition] once for each combination of random outcomes.
-  Iterable<SceneState> _every(
-    SceneState Function(Picker) transition,
-    int max,
-  ) sync* {
+  /// Runs [transition] once for each combination of random outcomes. Every run
+  /// counts towards [maxTransitions], whatever comes of it.
+  Iterable<SceneState> _every(SceneState Function(Picker) transition) sync* {
     // A mixed-radix counter: script[i] is the outcome taken at the i-th draw.
     var script = <int>[];
-    for (var runs = 1; ; runs++) {
-      if (runs > max) throw const _TooManyStates();
+    while (true) {
+      if (_transitions == maxTransitions) throw const _TooManyStates();
+      _transitions++;
       final sizes = <int>[];
       yield transition((outcomes) {
         final at = sizes.length;
@@ -155,14 +180,13 @@ final class _Explorer {
       _lines.add('$at/lines/${line.id}');
       if (line.reveal != null) _clues.add(line.reveal!);
     }
-    final node = _nodes[_key(state, informedAtDecision)] ??= _Node(
-      state,
-      informedAtDecision,
-      decisions,
-    );
+    final key = _key(state, informedAtDecision);
+    final known = _nodes[key];
+    final node = known ?? _Node(state, informedAtDecision, decisions);
+    _nodes[key] = node;
     if (_nodes.length > maxStates) throw const _TooManyStates();
     if (parent != null) node.parents.add(parent);
-    if (!node.visited && decisions <= node.decisions) {
+    if (known == null || (!node.visited && decisions < node.decisions)) {
       node.decisions = decisions;
       // Scenes entered without a decision go first, so the first visit to any
       // node is by the fewest decisions.
@@ -221,7 +245,6 @@ final class _Explorer {
         _checkFair(next, node.informedAtDecision, '$at/next');
         for (final to in _every(
           (pick) => _runtime.proceed(state, exit, pick),
-          maxStates,
         )) {
           _visit(to, node, node.informedAtDecision, node.decisions);
         }
@@ -240,9 +263,8 @@ final class _Explorer {
           _checkFair(choice.next, known, '$at/choices/${choice.id}/next');
           for (final to in _every(
             (pick) => _runtime.choose(state, choice, pick),
-            maxStates,
           )) {
-            (node.byChoice[choice.id] ??= []).add(
+            (node.byChoice[choice.id] ??= {}).add(
               _visit(to, node, known, node.decisions + 1),
             );
           }
@@ -293,7 +315,7 @@ final class _Explorer {
   /// From every starting draw the player must be able to meet a decision that
   /// matters: two open choices that do not lead to the same set of endings.
   /// Endings that differ only by a roll do not count.
-  void _checkAgency(List<_Node> roots) {
+  void _checkAgency(Set<_Node> roots) {
     final reachable = <_Node, Set<String>>{
       for (final node in _nodes.values) node: {},
     };

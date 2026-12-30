@@ -4,6 +4,8 @@ import 'package:story_engine/src/explorer.dart';
 import 'package:story_engine/story_engine.dart';
 import 'package:test/test.dart';
 
+import 'fixture.dart';
+
 String aboutOf(String clue) => clue == 'clue_a' ? 'truth_a' : 'truth_b';
 
 /// A small story with random conditions, effects, clues, rolls and loops.
@@ -216,5 +218,66 @@ void main() {
     expect(explore(story).report.reachedEndings.keys, {'good', 'bad'});
     // Two starting draws, and the clue known or not in the hall.
     expect(explore(story).report.states, 2 * 6);
+  });
+
+  group('the budget for the whole walk', () {
+    /// The fixture, rolling [rolls] variables nothing reads whenever "pause"
+    /// is entered. All outcomes end in the same state.
+    ValidationResult rolling(int rolls) => validatePack(
+      packFiles(
+        editStory: (s) {
+          (s['variables']! as List<Object?>).addAll([
+            for (var i = 0; i < rolls; i++)
+              {
+                'id': 'dice_$i', 'type': 'int', 'min': 0, 'max': 7, //
+                'initial': 0,
+              },
+          ]);
+          byId(s['scenes'], 'pause')['onEnter'] = [
+            for (var i = 0; i < rolls; i++)
+              {
+                'roll': 'dice_$i', //
+                'outcomes': [
+                  for (var v = 0; v < 8; v++) {'value': v, 'weight': 1},
+                ],
+              },
+          ];
+        },
+      ),
+    );
+
+    test('counts every outcome but keeps each link once', () {
+      final plain = rolling(0).report!;
+      final result = rolling(4);
+      expect(result.isValid, isTrue);
+      final report = result.report!;
+      expect(report.states, plain.states);
+      expect(report.links, plain.links);
+      // "pause" is entered once for each value of the truth.
+      expect(report.transitions, plain.transitions + 2 * (8 * 8 * 8 * 8 - 1));
+    });
+
+    test('refuses endless outcomes although they merge into few states', () {
+      final result = rolling(Limits.effectsPerList);
+      expect(result.issues.map((i) => i.code), contains('E_STATE_SPACE'));
+      expect(result.isValid, isFalse);
+      expect(result.report!.transitions, Limits.exploredTransitions);
+      expect(result.report!.states, lessThan(20));
+    }, timeout: const Timeout(Duration(minutes: 2)));
+
+    test('is exact: one step short is a refusal, not a partial pass', () {
+      for (var seed = 0; seed < 50; seed++) {
+        final story = randomStory(Random(seed));
+        final full = explore(story);
+        bool complete(({List<Issue> issues, ExplorationReport report}) r) =>
+            r.issues.every((i) => i.code != 'E_STATE_SPACE');
+        final needed = full.report.transitions;
+        expect(complete(explore(story, maxTransitions: needed)), isTrue);
+        expect(complete(explore(story, maxTransitions: needed - 1)), isFalse);
+        final states = full.report.states;
+        expect(complete(explore(story, maxStates: states)), isTrue);
+        expect(complete(explore(story, maxStates: states - 1)), isFalse);
+      }
+    });
   });
 }

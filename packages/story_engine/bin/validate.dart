@@ -32,7 +32,8 @@ Future<void> main(List<String> arguments) async {
     final report = result.report;
     stdout.writeln(
       '${result.isValid ? 'VALID' : 'INVALID'} $path'
-      '${report == null ? '' : ' (${report.states} states, '
+      '${report == null ? '' : ' (${report.states} of ${Limits.exploredStates} states, '
+                '${report.transitions} of ${Limits.exploredTransitions} steps, '
                 '${report.reachedEndings.length} endings reached)'}',
     );
     if (!result.isValid) exitCode = 1;
