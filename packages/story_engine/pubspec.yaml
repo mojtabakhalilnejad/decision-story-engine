@@ -1,0 +1,14 @@
+name: story_engine
+description: Pure Dart, data-driven branching story engine and strict pack validator.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.6
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.6
