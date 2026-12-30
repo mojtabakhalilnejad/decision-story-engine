@@ -14,3 +14,4 @@ key.properties
 *.private.json
 *.dsesave
 *.mmd
+*.html

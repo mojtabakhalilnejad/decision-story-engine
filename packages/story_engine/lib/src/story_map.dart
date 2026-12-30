@@ -1,3 +1,4 @@
+import 'condition_text.dart';
 import 'model.dart';
 
 /// Draws a story's scenes and routes as a Mermaid flowchart for its author.
@@ -43,21 +44,5 @@ String storyMap(StoryDef story) {
   return out.toString();
 }
 
-const _symbols = {
-  CompareOp.eq: '=',
-  CompareOp.ne: '≠',
-  CompareOp.lt: '<',
-  CompareOp.lte: '≤',
-  CompareOp.gt: '>',
-  CompareOp.gte: '≥',
-};
-
-String _describe(Condition condition) => switch (condition) {
-  AllOf(:final items) => '(${items.map(_describe).join(' and ')})',
-  AnyOf(:final items) => '(${items.map(_describe).join(' or ')})',
-  Not(:final item) => 'not ${_describe(item)}',
-  VarTest(:final variable, :final op, :final value) =>
-    '$variable ${_symbols[op]} $value',
-  TruthTest() => 'hidden',
-  ClueTest(:final clue) => 'knows $clue',
-};
+String _describe(Condition condition) =>
+    describeCondition(condition, spoilers: false);

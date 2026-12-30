@@ -12,4 +12,10 @@ dart run story_engine:validate path/to/pack        # add --fa for Persian help
 dart run story_engine:map path/to/pack story.mmd
 ```
 
+`preview` writes one offline HTML page with every scene, line, choice, condition and ending. It states the hidden truths, so keep it as private as the story; `.html` files are not accepted here either:
+
+```sh
+dart run story_engine:preview path/to/pack preview.html
+```
+
 Contract: [`docs/data-contract.md`](../../docs/data-contract.md).

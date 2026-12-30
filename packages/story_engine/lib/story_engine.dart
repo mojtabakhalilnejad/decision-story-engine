@@ -8,5 +8,6 @@ export 'src/pack.dart' show StoryPack, PackFormatException;
 export 'src/session.dart';
 export 'src/explorer.dart' show ExplorationReport;
 export 'src/story_map.dart';
+export 'src/story_preview.dart';
 export 'src/validator.dart';
 export 'src/view.dart';
