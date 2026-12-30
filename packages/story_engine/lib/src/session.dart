@@ -34,7 +34,7 @@ final class SaveException implements Exception {
 /// truths. Restoring replays those choices, so a loaded game cannot drift from
 /// the one that was saved, and trying a choice again gives the same result.
 final class StorySession {
-  StorySession._(this.pack, this.seed)
+  StorySession._(this.pack, this.seed, [this._turn = 0])
     : _runtime = StoryRuntime(pack.story),
       _rng = SeededRng(seed) {
     _state = _runtime.start(seededPicker(_rng));
@@ -55,13 +55,19 @@ final class StorySession {
 
   /// Scenes entered without a choice since the last choice.
   int _hops = 0;
+
+  /// Scenes entered since the start, by a choice or without one.
+  int _transitions = 0;
+
+  /// Goes up with every change and is never reused, not even by [restart].
+  int _turn;
   int _line = 0;
 
   int get decisionCount => _steps.length;
 
-  /// True when the game has as many decisions as a save can hold. [choose]
-  /// then does nothing; the player has to start again.
-  bool get isFull => _steps.length >= Limits.saveSteps;
+  /// True when the game has entered as many scenes as a save can replay. It
+  /// then stays in this scene; the player has to start again.
+  bool get isFull => _transitions >= Limits.transitions;
 
   bool get isFinished =>
       _state.scene.exit is EndingExit && _line == _state.lines.length - 1;
@@ -76,10 +82,11 @@ final class StorySession {
       for (final line in _state.lines.take(_line + 1)) ?line.reveal,
     };
     return PlayerView(
+      turn: _turn,
       backgroundId: _state.scene.background,
       line: shown.last,
       history: List.unmodifiable(shown.take(_line)),
-      canAdvance: !atLastLine || exit is RouteExit,
+      canAdvance: !atLastLine || (exit is RouteExit && !isFull),
       choices: List.unmodifiable([
         if (atLastLine && exit is ChoiceExit)
           for (final (i, choice) in _offered(exit).indexed)
@@ -110,23 +117,28 @@ final class StorySession {
   }
 
   /// Shows the next line, or the next scene when this one has no decision.
-  /// Does nothing when the scene is waiting for a choice or has ended.
-  void advance() {
+  ///
+  /// [turn] is the [PlayerView.turn] the player was looking at. Returns false,
+  /// changing nothing, when the game has moved on since, or when the scene is
+  /// waiting for a choice, has ended or [isFull].
+  bool advance({required int turn}) {
+    if (turn != _turn) return false;
     if (_line < _state.lines.length - 1) {
       _line++;
-      return;
+    } else {
+      final exit = _state.scene.exit;
+      if (exit is! RouteExit || isFull) return false;
+      _proceed(exit);
     }
-    final exit = _state.scene.exit;
-    if (exit is RouteExit) {
-      _state = _runtime.proceed(_state, exit, seededPicker(_rng));
-      _hops++;
-      _line = 0;
-    }
+    _turn++;
+    return true;
   }
 
-  /// Takes the choice at [index] of the current view. Returns false, changing
-  /// nothing, when that choice cannot be taken now (for example a double tap).
-  bool choose(int index) {
+  /// Takes the choice at [index] of the view whose [PlayerView.turn] is [turn].
+  /// Returns false, changing nothing, when the game has moved on since (for
+  /// example a double tap) or that choice cannot be taken.
+  bool choose(int index, {required int turn}) {
+    if (turn != _turn) return false;
     final exit = _state.scene.exit;
     if (exit is! ChoiceExit || _line != _state.lines.length - 1 || isFull) {
       return false;
@@ -136,19 +148,31 @@ final class StorySession {
     final choice = offered[index];
     if (!_runtime.available(_state, choice)) return false;
     _take(choice);
+    _turn++;
     return true;
   }
 
   void _take(ChoiceDef choice) {
     _state = _runtime.choose(_state, choice, seededPicker(_rng));
     _steps.add(choice.id);
+    _transitions++;
     _hops = 0;
     _line = 0;
   }
 
+  void _proceed(RouteExit exit) {
+    _state = _runtime.proceed(_state, exit, seededPicker(_rng));
+    _transitions++;
+    _hops++;
+    _line = 0;
+  }
+
   /// A fresh game; the same seed gives the same hidden facts and draws.
-  StorySession restart({int? seed}) =>
-      StorySession.start(pack, seed: seed ?? this.seed);
+  /// Returns null when the game has moved on since [turn]. The new game goes on
+  /// counting turns, so nothing meant for this one can act on it.
+  StorySession? restart({required int turn, int? seed}) => turn != _turn
+      ? null
+      : StorySession._(pack, (seed ?? this.seed) & 0xFFFFFFFF, _turn + 1);
 
   String toSave() {
     final body = <String, Object>{
@@ -202,7 +226,7 @@ final class StorySession {
         seed < 0 ||
         seed > 0xFFFFFFFF ||
         steps is! List<Object?> ||
-        steps.length > Limits.saveSteps ||
+        steps.length > Limits.transitions ||
         hops is! int ||
         hops < 0 ||
         line is! int ||
@@ -225,12 +249,10 @@ final class StorySession {
   }
 
   void _replayChoice(Object? step) {
-    // Validated packs always reach a decision or an ending from any state,
-    // but a loop of decision-free scenes in an unvalidated pack must not hang.
-    for (var i = 0; _state.scene.exit is RouteExit; i++) {
-      if (i > Limits.scenes) throw const SaveException(SaveProblem.corrupt);
+    while (_state.scene.exit is RouteExit) {
       _replayHop();
     }
+    if (isFull) throw const SaveException(SaveProblem.corrupt);
     final exit = _state.scene.exit;
     final choice = exit is ChoiceExit
         ? exit.choices.where((c) => c.id == step).firstOrNull
@@ -241,13 +263,13 @@ final class StorySession {
     _take(choice);
   }
 
+  /// Stops at the same limit as live play, so a decision-free loop cannot hang.
   void _replayHop() {
     final exit = _state.scene.exit;
-    if (exit is! RouteExit || _hops > Limits.scenes) {
+    if (exit is! RouteExit || isFull) {
       throw const SaveException(SaveProblem.corrupt);
     }
-    _state = _runtime.proceed(_state, exit, seededPicker(_rng));
-    _hops++;
+    _proceed(exit);
   }
 
   static String _checksum(Map<String, Object?> body) =>

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:story_engine/story_engine.dart';
 import 'package:test/test.dart';
 
@@ -65,7 +67,7 @@ void main() {
     final pack = loadPack(files);
     final game = StorySession.start(pack, seed: 1);
     while (!game.isFinished) {
-      game.view.canAdvance ? game.advance() : game.choose(0);
+      game.view.canAdvance ? game.next() : game.pick(0);
     }
     expect(game.decisionCount, Limits.scenes - 2);
     final restored = StorySession.restore(pack, game.toSave());
@@ -114,4 +116,98 @@ void main() {
       contains('E_STATE_SPACE'),
     );
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  group('a story that can loop for ever', () {
+    /// "pause" loops back to itself until a roll lets the player out, without
+    /// any decision on the way.
+    StoryPack looping({required bool decisions}) => loadPack(
+      packFiles(
+        editStory: (s) {
+          if (decisions) {
+            byId(byId(s['scenes'], 'room')['choices'], 'ask')
+              ..remove('when')
+              ..remove('locked')
+              ..['next'] = [
+                {'to': 'room'},
+              ];
+          } else {
+            byId(s['scenes'], 'pause')['next'] = [
+              {
+                'when': {'var': 'luck', 'op': 'eq', 'value': true},
+                'to': 'good',
+              },
+              {'to': 'pause'},
+            ];
+          }
+        },
+      ),
+    );
+
+    for (final decisions in [true, false]) {
+      test('stops where its save can still be restored '
+          '(decisions: $decisions)', () {
+        final pack = looping(decisions: decisions);
+        final game = StorySession.start(pack, seed: 1);
+        while (game.view.canAdvance) {
+          game.next();
+        }
+        expect(game.pick(0), isTrue);
+        void step() {
+          while (game.view.canAdvance) {
+            if (game.isFull) break;
+            game.next();
+          }
+        }
+
+        while (!game.isFull) {
+          step();
+          if (decisions && !game.isFull) expect(game.pick(0), isTrue);
+        }
+        while (game.next()) {}
+        expect(game.view.canAdvance, isFalse);
+        expect(game.pick(0), isFalse);
+        expect(game.view.ending, isNull);
+
+        final save = game.toSave();
+        expect(save.length, lessThan(Limits.saveBytes));
+        final again = StorySession.restore(pack, save);
+        expect(again.isFull, isTrue);
+        expect(again.toSave(), save);
+        expect(again.view.line.text, game.view.line.text);
+        expect(again.restart(turn: again.view.turn)!.isFull, isFalse);
+      });
+    }
+
+    test('the longest ids still fit in a save', () {
+      const perStep = 48 + 3; // An id, its quotes and a comma.
+      expect(Limits.transitions * perStep + 1024, lessThan(Limits.saveBytes));
+    });
+  });
+
+  test('a pack over the file count or total size is refused unread', () {
+    Set<String> codes(Map<String, Uint8List> files) => {
+      for (final i in validatePack(files).issues) i.code,
+    };
+    expect(
+      codes(
+        packFiles(
+          editFiles: (f) {
+            for (var i = 0; i < Limits.packFiles; i++) {
+              f['media/extra_$i.png'] = Uint8List(0);
+            }
+          },
+        ),
+      ),
+      {'E_LIMIT'},
+    );
+    expect(
+      codes(
+        packFiles(
+          editFiles: (f) =>
+              f['media/big.png'] = Uint8List(Limits.packTotalBytes),
+        ),
+      ),
+      {'E_LIMIT'},
+    );
+  });
 }

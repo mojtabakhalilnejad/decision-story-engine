@@ -196,9 +196,8 @@ void main() {
     testWidgets('continues where the player stopped', (tester) async {
       final store = MemorySaveStore();
       final first = await openGame(store: store);
-      first
-        ..advance()
-        ..choose(0);
+      first.advance(turn: first.view.turn);
+      first.choose(0, turn: first.view.turn);
       await first.flush();
       final game = await openGame(store: store);
       expect(game.notice, isNull);
@@ -221,8 +220,8 @@ void main() {
 
     test('a save from another version of the story is refused', () async {
       final store = MemorySaveStore();
-      final old = await openGame(store: store)
-        ..advance();
+      final old = await openGame(store: store);
+      old.advance(turn: old.view.turn);
       await old.flush();
       final game = await openGame(
         store: store,
@@ -239,6 +238,81 @@ void main() {
       expect(find.textContaining('بازی ذخیره نشد'), findsOneWidget);
       await tapOn(tester, find.text(_ask));
       expect(find.text('به در می‌رسید.'), findsOneWidget);
+    });
+  });
+
+  group('fast taps', () {
+    testWidgets('two taps on one choice do not decide the next scene', (
+      tester,
+    ) async {
+      final store = SlowStore();
+      final game = await openGame(store: store, pack: twoQuickScenes());
+      await pumpGame(tester, game);
+      final choice = tester.getCenter(find.text('می‌روم'));
+      // No frame in between: the second tap hits the first scene's button.
+      await tester.tapAt(choice);
+      await tester.tapAt(choice);
+      await tester.pumpAndSettle();
+      expect(find.text('صحنهٔ دو 1'), findsOneWidget);
+
+      // With a frame in between it is a real tap on the new scene.
+      await tapOn(tester, find.text('می‌روم'));
+      expect(find.text('پایان: درِ باز'), findsOneWidget);
+      store.release();
+      await tester.pump();
+      store.release();
+      await game.flush();
+    });
+
+    testWidgets('two taps on continue show the next line only', (tester) async {
+      await pumpGame(tester, await openGame(pack: twoQuickScenes(lines: 3)));
+      final next = tester.getCenter(find.text('ادامه'));
+      await tester.tapAt(next);
+      await tester.tapAt(next);
+      await tester.pumpAndSettle();
+      expect(find.text('صحنهٔ یک 2'), findsOneWidget);
+      expect(find.text('صحنهٔ یک 3'), findsNothing);
+    });
+
+    testWidgets('two taps on new game start one game', (tester) async {
+      var seeds = 0;
+      final game = await StoryController.open(
+        pack: fixturePack(),
+        store: MemorySaveStore(),
+        newSeed: () => ++seeds,
+      );
+      await pumpGame(tester, game);
+      await _toChoices(tester);
+      await tapOn(tester, find.text('توپ را رها می‌کنم'));
+      await tester.ensureVisible(find.text('بازی تازه'));
+      await tester.pumpAndSettle();
+      final turn = game.view.turn;
+      final again = tester.getCenter(find.text('بازی تازه'));
+      await tester.tapAt(again);
+      await tester.tapAt(again);
+      await tester.pumpAndSettle();
+      expect(game.view.turn, turn + 1);
+      expect(find.textContaining('حیاط ساکت'), findsOneWidget);
+    });
+
+    test('a closed game takes no input and writes nothing more', () async {
+      final store = SlowStore();
+      final game = await openGame(store: store);
+      game.advance(turn: game.view.turn);
+      final closing = game.close();
+      final turn = game.view.turn;
+      game
+        ..advance(turn: turn)
+        ..choose(0, turn: turn)
+        ..restart(turn: turn, sameSeed: true);
+      expect(game.view.turn, turn);
+      var closed = false;
+      closing.whenComplete(() => closed = true).ignore();
+      await Future<void>.delayed(Duration.zero);
+      expect(closed, isFalse, reason: 'the save is not on disk yet');
+      store.release();
+      await closing;
+      expect(store.disk.saves, hasLength(1));
     });
   });
 

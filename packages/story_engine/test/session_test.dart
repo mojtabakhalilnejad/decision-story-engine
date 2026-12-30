@@ -21,7 +21,7 @@ String seen(StorySession s) {
 
 void toChoice(StorySession s) {
   while (s.view.canAdvance) {
-    s.advance();
+    s.next();
   }
 }
 
@@ -44,7 +44,7 @@ void main() {
       ];
       for (final s in runs) {
         toChoice(s);
-        expect(s.choose(2), isTrue);
+        expect(s.pick(2), isTrue);
       }
       expect(seen(runs[0]), seen(runs[1]));
     }
@@ -57,7 +57,7 @@ void main() {
       final s = StorySession.start(pack, seed: seed);
       toChoice(s);
       notes.addAll(s.view.notes);
-      s.choose(2);
+      s.pick(2);
       endings.add(s.view.ending!.title);
     }
     expect(notes, hasLength(2));
@@ -68,19 +68,19 @@ void main() {
     final s = StorySession.start(pack, seed: 1);
     expect(s.view.choices, isEmpty, reason: 'lines come first');
     expect(s.view.notes, isEmpty, reason: 'the clue is not read yet');
-    expect(s.choose(0), isFalse);
+    expect(s.pick(0), isFalse);
     toChoice(s);
     expect(s.view.notes, hasLength(1));
     expect(s.view.status.single.value, '۱ از ۲');
     expect(s.view.status.single.characterName, 'دوست');
 
-    expect(s.choose(0), isTrue);
+    expect(s.pick(0), isTrue);
     expect(s.view.status.single.value, '۲ از ۲', reason: 'clamped');
     toChoice(s);
     expect(s.view.choices.first.lockedReason, 'قبلاً پرسیده‌ای');
-    expect(s.choose(0), isFalse);
-    expect(s.choose(-1), isFalse);
-    expect(s.choose(3), isFalse);
+    expect(s.pick(0), isFalse);
+    expect(s.pick(-1), isFalse);
+    expect(s.pick(3), isFalse);
     expect(s.decisionCount, 1);
   });
 
@@ -99,9 +99,9 @@ void main() {
 
       for (final pick in [0, 2]) {
         while (reference.view.canAdvance) {
-          both((s) => s.advance());
+          both((s) => s.next());
         }
-        both((s) => s.choose(pick));
+        both((s) => s.pick(pick));
       }
       expect(live.isFinished, isTrue);
     }
@@ -113,7 +113,7 @@ void main() {
     final save = s.toSave();
     final results = {
       for (var i = 0; i < 10; i++)
-        (StorySession.restore(pack, save)..choose(2)).view.ending!.title,
+        (StorySession.restore(pack, save)..pick(2)).view.ending!.title,
     };
     expect(results, hasLength(1));
   });
@@ -122,15 +122,57 @@ void main() {
     final s = StorySession.start(pack, seed: 3);
     final first = seen(s);
     toChoice(s);
-    s.choose(0);
-    expect(seen(s.restart()), first);
-    expect(s.restart(seed: 9).seed, 9);
+    s.pick(0);
+    expect(seen(s.restart(turn: s.view.turn)!), first);
+    expect(s.restart(turn: s.view.turn, seed: 9)!.seed, 9);
+  });
+
+  group('an action from an earlier turn is ignored', () {
+    late StorySession game;
+    late int old;
+    setUp(() {
+      game = StorySession.start(pack, seed: 1);
+      toChoice(game);
+      old = game.view.turn;
+    });
+
+    test('a second tap on the same choice', () {
+      expect(game.choose(0, turn: old), isTrue);
+      final before = seen(game);
+      expect(game.choose(0, turn: old), isFalse);
+      expect(game.advance(turn: old), isFalse);
+      expect(game.restart(turn: old), isNull);
+      expect(seen(game), before);
+      expect(game.decisionCount, 1);
+    });
+
+    test('a second tap on continue', () {
+      game.pick(0);
+      final turn = game.view.turn;
+      expect(game.advance(turn: turn), isTrue);
+      expect(game.advance(turn: turn), isFalse);
+      expect(game.view.line.text, 'برگشت');
+    });
+
+    test('any tap from before a restart', () {
+      final fresh = game.restart(turn: old)!;
+      for (var turn = 0; turn <= old; turn++) {
+        expect(fresh.advance(turn: turn), isFalse);
+        expect(fresh.choose(0, turn: turn), isFalse);
+      }
+      expect(fresh.next(), isTrue);
+    });
+
+    test('a refused action does not use up the turn', () {
+      expect(game.choose(9, turn: old), isFalse);
+      expect(game.choose(0, turn: old), isTrue);
+    });
   });
 
   test('a save holds no truth, variable or text', () {
     final s = StorySession.start(pack, seed: 3);
     toChoice(s);
-    s.choose(0);
+    s.pick(0);
     final save = s.toSave();
     expect((jsonDecode(save) as Json).keys, {
       'format', 'saveVersion', 'packId', 'packVersion', 'storySha256', //
@@ -144,7 +186,7 @@ void main() {
   group('restore refuses', () {
     final session = StorySession.start(pack, seed: 3);
     toChoice(session);
-    session.choose(0);
+    session.pick(0);
     final save = session.toSave();
 
     String resealed(void Function(Json) edit) {
@@ -167,6 +209,7 @@ void main() {
     const corrupt = SaveProblem.corrupt;
     refuses('empty text', corrupt, () => '');
     refuses('a list', corrupt, () => '[]');
+    refuses('deep nesting', corrupt, () => '[' * 500000);
     refuses('a truncated save', corrupt, () => save.substring(0, 90));
     refuses(
       'an edited save',

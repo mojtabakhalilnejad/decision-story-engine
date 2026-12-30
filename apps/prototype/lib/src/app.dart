@@ -18,6 +18,8 @@ class PrototypeApp extends StatefulWidget {
 class _PrototypeAppState extends State<PrototypeApp> {
   late final _packs = widget.loadPacks();
   int _skin = 0;
+  bool _playing = false;
+  Future<void>? _closing;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -92,18 +94,29 @@ class _PrototypeAppState extends State<PrototypeApp> {
     ],
   );
 
+  /// One story at a time: a second tap while one is opening or open does
+  /// nothing. After Back, opening waits until the last step is on disk.
   Future<void> _open(BuildContext context, StoryPack pack) async {
+    if (_playing) return;
+    _playing = true;
     final navigator = Navigator.of(context);
-    final game = await StoryController.open(pack: pack, store: widget.store);
-    if (!mounted) return game.dispose();
-    await navigator.push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            StoryPlayerScreen(controller: game, skin: _skins[_skin]),
-      ),
-    );
-    // Opening the story again must read the last step, not an older one.
-    await game.flush();
-    game.dispose();
+    StoryController? game;
+    try {
+      await _closing;
+      final opened = game = await StoryController.open(
+        pack: pack,
+        store: widget.store,
+      );
+      if (!mounted) return;
+      await navigator.push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              StoryPlayerScreen(controller: opened, skin: _skins[_skin]),
+        ),
+      );
+    } finally {
+      _closing = game?.close();
+      _playing = false;
+    }
   }
 }

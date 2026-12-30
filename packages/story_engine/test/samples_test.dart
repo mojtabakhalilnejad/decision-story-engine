@@ -1,14 +1,21 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:story_engine/story_engine.dart';
 import 'package:test/test.dart';
 
 import '../bin/src/pack_directory.dart';
+import 'fixture.dart';
 
 void main() {
   for (final (id, endings) in [('sample_package', 4), ('sample_tea', 2)]) {
     group(id, () {
-      final files = readPackDirectory('../../apps/prototype/assets/packs/$id');
+      late final Map<String, Uint8List> files;
+      setUpAll(() async {
+        files = await readPackDirectory(
+          '../../apps/prototype/assets/packs/$id',
+        );
+      });
 
       test('is valid, synthetic and reaches every ending', () {
         final result = validatePack(files);
@@ -25,10 +32,10 @@ void main() {
             expect(step, lessThan(200));
             final view = s.view;
             if (view.canAdvance) {
-              s.advance();
+              s.next();
             } else {
               final open = view.choices.where((c) => c.enabled).toList();
-              s.choose(open[(seed + step) % open.length].index);
+              s.pick(open[(seed + step) % open.length].index);
             }
           }
           final again = StorySession.restore(pack, s.toSave());
@@ -48,5 +55,52 @@ void main() {
     expect(await run('../../apps/prototype/assets/packs/sample_tea'), 0);
     expect(await run(temp.path), 1);
     expect(await run('${temp.path}/none'), 2);
+  });
+
+  group('reading a folder refuses', () {
+    late Directory folder;
+    setUp(() {
+      folder = Directory.systemTemp.createTempSync('dse');
+      packFiles().forEach(
+        (name, bytes) => File('${folder.path}/$name')
+          ..createSync(recursive: true)
+          ..writeAsBytesSync(bytes),
+      );
+    });
+    tearDown(() => folder.deleteSync(recursive: true));
+
+    void refuses(String what, void Function() breakIt) => test(what, () async {
+      expect(await readPackDirectory(folder.path), hasLength(4));
+      breakIt();
+      await expectLater(
+        readPackDirectory(folder.path),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+
+    refuses('a linked file', () {
+      Link('${folder.path}/media/link.png').createSync('/etc/hostname');
+    });
+    refuses('a linked folder', () {
+      Link('${folder.path}/more').createSync('/etc');
+    });
+    refuses('too many files', () {
+      for (var i = 0; i < Limits.packFiles; i++) {
+        File('${folder.path}/media/x$i.png').createSync();
+      }
+    });
+    refuses('a large image', () {
+      File('${folder.path}/media/x.png').openSync(mode: FileMode.write)
+        ..truncateSync(Limits.mediaFileBytes + 1)
+        ..closeSync();
+    });
+    refuses('a large total', () {
+      const each = Limits.mediaFileBytes;
+      for (var i = 0; i <= Limits.packTotalBytes ~/ each; i++) {
+        File('${folder.path}/media/x$i.png').openSync(mode: FileMode.write)
+          ..truncateSync(each)
+          ..closeSync();
+      }
+    });
   });
 }

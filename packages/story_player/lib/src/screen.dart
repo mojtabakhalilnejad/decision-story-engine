@@ -212,8 +212,9 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
               if (_game.notice case final notice?) _notice(notice),
               for (final line in view.history) _pastLine(line),
               _line(view.line),
-              if (view.choices.isNotEmpty) ..._choices(view.choices),
-              if (view.ending case final ending?) ..._ending(ending),
+              if (_game.isFull && view.ending == null) _tooLong(),
+              if (view.choices.isNotEmpty) ..._choices(view),
+              if (view.ending case final ending?) ..._ending(ending, view.turn),
             ],
           ),
         ),
@@ -224,7 +225,7 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
           child: SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: _game.advance,
+              onPressed: () => _game.advance(turn: view.turn),
               child: const Text('ادامه', style: TextStyle(fontSize: 16)),
             ),
           ),
@@ -281,15 +282,21 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
     child: ExcludeSemantics(child: _skin.buildDialogue(context, line)),
   );
 
-  List<Widget> _choices(List<ChoiceView> choices) => [
+  Widget _tooLong() => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Text(
+      'این بازی خیلی طولانی شده است. برای ادامه از نو شروع کنید.',
+      style: TextStyle(color: _skin.onSurface, fontSize: 15),
+    ),
+  );
+
+  List<Widget> _choices(PlayerView view) => [
     Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 6),
       child: Semantics(
         header: true,
         child: Text(
-          _game.isFull
-              ? 'این بازی خیلی طولانی شده است. برای ادامه از نو شروع کنید.'
-              : 'چه می‌کنید؟',
+          'چه می‌کنید؟',
           style: TextStyle(
             color: _skin.onSurface,
             fontSize: 15,
@@ -298,18 +305,20 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
         ),
       ),
     ),
-    for (final choice in choices)
+    for (final choice in view.choices)
       Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: _choice(choice, choices.length),
+        child: _choice(choice, view),
       ),
   ];
 
-  Widget _choice(ChoiceView choice, int count) {
+  Widget _choice(ChoiceView choice, PlayerView view) {
     final position =
-        'گزینهٔ ${persianDigits(choice.index + 1)} از ${persianDigits(count)}';
+        'گزینهٔ ${persianDigits(choice.index + 1)} از ${persianDigits(view.choices.length)}';
     final locked = choice.enabled ? '' : '. قفل است: ${choice.lockedReason}';
-    final onTap = choice.enabled ? () => _game.choose(choice.index) : null;
+    final onTap = choice.enabled
+        ? () => _game.choose(choice.index, turn: view.turn)
+        : null;
     return Semantics(
       container: true,
       button: true,
@@ -325,7 +334,7 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
     );
   }
 
-  List<Widget> _ending(EndingView ending) => [
+  List<Widget> _ending(EndingView ending, int turn) => [
     const SizedBox(height: 16),
     Semantics(
       header: true,
@@ -345,12 +354,12 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
     ),
     const SizedBox(height: 16),
     FilledButton(
-      onPressed: () => _game.restart(sameSeed: false),
+      onPressed: () => _game.restart(turn: turn, sameSeed: false),
       child: const Text('بازی تازه'),
     ),
     const SizedBox(height: 8),
     OutlinedButton(
-      onPressed: () => _game.restart(sameSeed: true),
+      onPressed: () => _game.restart(turn: turn, sameSeed: true),
       child: const Text('از نو با همین شرایط'),
     ),
   ];
@@ -452,6 +461,7 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
   }
 
   Future<void> _confirmRestart(BuildContext context, bool sameSeed) async {
+    final turn = _game.view.turn;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => _inSkin(
@@ -476,6 +486,8 @@ class _StoryPlayerScreenState extends State<StoryPlayerScreen> {
         ),
       ),
     );
-    if (confirmed == true && mounted) _game.restart(sameSeed: sameSeed);
+    if (confirmed == true && mounted) {
+      _game.restart(turn: turn, sameSeed: sameSeed);
+    }
   }
 }

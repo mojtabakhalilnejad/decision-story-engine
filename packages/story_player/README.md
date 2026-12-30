@@ -9,5 +9,5 @@ StoryPlayerScreen(controller: game, skin: const NightCorridorSkin());
 ```
 
 - **Skin:** extend `StorySkin`; change its colors, or override `buildDialogue` and `buildChoice`. Semantics and tap targets stay outside the skin.
-- **Saves:** implement `SaveStore`. The controller saves after every step.
+- **Saves:** implement `SaveStore`. The controller saves after every step. Leave a story with `await game.close()` and open it again only after that, or it may read an older save.
 - **Font:** Vazirmatn, SIL Open Font License 1.1, in `assets/fonts/OFL.txt`.

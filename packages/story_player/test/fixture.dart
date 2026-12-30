@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -166,6 +167,66 @@ final class BrokenStore implements SaveStore {
   @override
   Future<void> write(String packId, String save) =>
       Future.error(StateError('disk'));
+}
+
+/// Holds every write until [release] is called.
+final class SlowStore implements SaveStore {
+  final MemorySaveStore disk = MemorySaveStore();
+  final List<Completer<void>> _waiting = [];
+
+  @override
+  Future<String?> read(String packId) => disk.read(packId);
+
+  @override
+  Future<void> write(String packId, String save) async {
+    final gate = Completer<void>();
+    _waiting.add(gate);
+    await gate.future;
+    await disk.write(packId, save);
+  }
+
+  void release() {
+    for (final gate in _waiting) {
+      gate.complete();
+    }
+    _waiting.clear();
+  }
+}
+
+/// Two scenes in a row whose buttons sit at the same place.
+StoryPack twoQuickScenes({int lines = 1}) {
+  final base = fixturePack();
+  SceneDef scene(String id, String text, String next) => SceneDef(
+    id: id,
+    background: 'bg',
+    onEnter: const [],
+    lines: [
+      for (var i = 1; i <= lines; i++) LineDef(id: 'l$i', text: '$text $i'),
+    ],
+    exit: ChoiceExit([
+      ChoiceDef(id: 'go', text: 'می‌روم', next: [RouteDef(next)]),
+      const ChoiceDef(id: 'stay', text: 'می‌مانم', next: [RouteDef('quiet')]),
+    ]),
+  );
+  return StoryPack(
+    manifest: base.manifest,
+    mediaBytes: base.mediaBytes,
+    story: StoryDef(
+      packId: 'fixture',
+      start: 'one',
+      variables: const {},
+      truths: const {},
+      clues: const {},
+      characters: const {},
+      scenes: {
+        'one': scene('one', 'صحنهٔ یک', 'two'),
+        'two': scene('two', 'صحنهٔ دو', 'done'),
+        'done': base.story.scenes['done']!,
+        'quiet': base.story.scenes['quiet']!,
+      },
+      endings: base.story.endings,
+    ),
+  );
 }
 
 /// Real font files, so that overflow tests measure real text.

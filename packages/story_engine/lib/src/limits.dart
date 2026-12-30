@@ -7,6 +7,8 @@ abstract final class Limits {
   static const mediaFiles = 200;
   static const mediaFileBytes = 300 * 1024;
   static const mediaTotalBytes = 8 * 1024 * 1024;
+  static const packFiles = mediaFiles + 2;
+  static const packTotalBytes = mediaTotalBytes + storyBytes + manifestBytes;
   static const mediaMaxWidth = 1080;
   static const mediaMaxHeight = 1920;
 
@@ -38,5 +40,8 @@ abstract final class Limits {
   static const initialStates = 256;
 
   static const saveBytes = 1024 * 1024;
-  static const saveSteps = 10000;
+
+  /// Scenes one game may enter after its first, by a decision or without one.
+  /// Play stops here, so every save a game writes can be restored.
+  static const transitions = 10000;
 }

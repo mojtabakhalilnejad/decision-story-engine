@@ -6,7 +6,7 @@ import 'src/pack_directory.dart';
 
 /// Writes to a file instead of the terminal, so that a private story does not
 /// end up in a log by accident.
-void main(List<String> arguments) {
+Future<void> main(List<String> arguments) async {
   if (arguments.length != 2) {
     stderr.writeln(
       'usage: dart run story_engine:preview <pack folder> <file.html>',
@@ -15,7 +15,7 @@ void main(List<String> arguments) {
     return;
   }
   try {
-    final pack = loadPack(readPackDirectory(arguments[0]));
+    final pack = loadPack(await readPackDirectory(arguments[0]));
     File(arguments[1]).writeAsStringSync(storyPreview(pack));
   } on PackFormatException catch (e) {
     e.issues.forEach(stderr.writeln);

@@ -66,6 +66,7 @@ final class EndingView {
 /// [ending].
 final class PlayerView {
   const PlayerView({
+    required this.turn,
     required this.backgroundId,
     required this.line,
     required this.history,
@@ -76,6 +77,9 @@ final class PlayerView {
     required this.ending,
   });
 
+  /// Names this exact moment of the game. Actions take it back, so a tap meant
+  /// for an earlier view cannot act on a later one.
+  final int turn;
   final String backgroundId;
   final LineView line;
 

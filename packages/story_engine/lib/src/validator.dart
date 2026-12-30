@@ -42,6 +42,16 @@ ValidationResult validatePack(Map<String, Uint8List> files) {
 
 ({StoryPack? pack, List<Issue> issues}) _load(Map<String, Uint8List> files) {
   final parser = PackParser();
+  // Before anything is parsed or hashed.
+  final size = files.values.fold(0, (sum, bytes) => sum + bytes.length);
+  if (files.length > Limits.packFiles || size > Limits.packTotalBytes) {
+    parser.error(
+      'E_LIMIT',
+      'pack',
+      'more than ${Limits.packFiles} files or ${Limits.packTotalBytes} bytes',
+    );
+    return (pack: null, issues: parser.issues);
+  }
   final manifestBytes = files['manifest.json'];
   final storyBytes = files['story.json'];
   for (final name in const ['manifest.json', 'story.json']) {

@@ -47,6 +47,7 @@ final class StoryController extends ChangeNotifier {
   int Function() _newSeed = _randomSeed;
   StorySession _session;
   String? _notice;
+  bool _closed = false;
   bool _disposed = false;
 
   /// Latest save waiting for the disk; older ones are skipped.
@@ -55,7 +56,7 @@ final class StoryController extends ChangeNotifier {
 
   PlayerView get view => _session.view;
 
-  /// The game has as many decisions as a save can hold.
+  /// The game is as long as a save can replay; see [StorySession.isFull].
   bool get isFull => _session.isFull;
 
   /// Problem to tell the player about, if any.
@@ -66,18 +67,25 @@ final class StoryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void advance() {
-    _session.advance();
-    _changed();
+  /// Each action takes the [PlayerView.turn] it was offered in and is ignored
+  /// once the game has moved on, so a second tap never reaches the next scene.
+  void advance({required int turn}) {
+    if (!_closed && _session.advance(turn: turn)) _changed();
   }
 
-  void choose(int index) {
-    if (_session.choose(index)) _changed();
+  void choose(int index, {required int turn}) {
+    if (!_closed && _session.choose(index, turn: turn)) _changed();
   }
 
   /// Starts again, with the same hidden facts when [sameSeed] is true.
-  void restart({required bool sameSeed}) {
-    _session = _session.restart(seed: sameSeed ? null : _newSeed());
+  void restart({required int turn, required bool sameSeed}) {
+    if (_closed) return;
+    final next = _session.restart(
+      turn: turn,
+      seed: sameSeed ? null : _newSeed(),
+    );
+    if (next == null) return;
+    _session = next;
     _notice = null;
     _changed();
   }
@@ -90,6 +98,15 @@ final class StoryController extends ChangeNotifier {
 
   /// Completes when everything so far has been written or has failed.
   Future<void> flush() => _writing ?? Future.value();
+
+  /// Ignores further input, waits for the last save, then disposes. Open the
+  /// story again only after this completes, or it may read an older save.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    await flush();
+    dispose();
+  }
 
   Future<void> _drain() async {
     while (_pending != null) {

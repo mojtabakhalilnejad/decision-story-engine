@@ -6,14 +6,14 @@ import 'src/pack_directory.dart';
 
 /// Writes the map to a file instead of the terminal, so that a private story
 /// does not end up in a log by accident.
-void main(List<String> arguments) {
+Future<void> main(List<String> arguments) async {
   if (arguments.length != 2) {
     stderr.writeln('usage: dart run story_engine:map <pack folder> <file.mmd>');
     exitCode = 2;
     return;
   }
   try {
-    final pack = loadPack(readPackDirectory(arguments[0]));
+    final pack = loadPack(await readPackDirectory(arguments[0]));
     File(arguments[1]).writeAsStringSync(storyMap(pack.story));
   } on PackFormatException catch (e) {
     e.issues.forEach(stderr.writeln);

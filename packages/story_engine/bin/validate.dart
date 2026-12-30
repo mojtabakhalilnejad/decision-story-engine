@@ -6,7 +6,7 @@ import 'src/pack_directory.dart';
 import 'src/persian_help.dart';
 
 /// Exit code 0: valid. 1: the pack has errors. 2: wrong usage or unreadable.
-void main(List<String> arguments) {
+Future<void> main(List<String> arguments) async {
   final persian = arguments.contains('--fa');
   final paths = arguments.where((a) => a != '--fa').toList();
   if (paths.isEmpty) {
@@ -19,7 +19,7 @@ void main(List<String> arguments) {
   for (final path in paths) {
     final ValidationResult result;
     try {
-      result = validatePack(readPackDirectory(path));
+      result = validatePack(await readPackDirectory(path));
     } on FileSystemException catch (e) {
       stderr.writeln('${e.path}: ${e.message}');
       exitCode = 2;

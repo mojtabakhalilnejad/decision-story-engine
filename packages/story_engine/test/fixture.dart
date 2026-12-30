@@ -186,3 +186,9 @@ StoryPack tinyPack() => loadPack(packFiles());
 /// Finds the element with [id] in one of the story's lists.
 Json byId(Object? list, String id) =>
     (list! as List<Object?>).cast<Json>().firstWhere((e) => e['id'] == id);
+
+/// Acts on the view that is current now, as a player who does not double tap.
+extension CurrentTurn on StorySession {
+  bool next() => advance(turn: view.turn);
+  bool pick(int index) => choose(index, turn: view.turn);
+}
