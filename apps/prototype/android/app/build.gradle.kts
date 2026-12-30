@@ -4,12 +4,14 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// The commit an APK was built from, "-dirty" when the tree had other changes.
+// The commit an APK was built from, "-dirty" when the tree had other changes
+// and "unknown" outside a Git repository.
 val sourceCommit: String =
     providers.exec {
         workingDir = rootDir
         commandLine("git", "describe", "--always", "--abbrev=40", "--exclude=*", "--dirty")
-    }.standardOutput.asText.get().trim()
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().ifEmpty { "unknown" }
 
 android {
     namespace = "ir.example.dse_prototype"

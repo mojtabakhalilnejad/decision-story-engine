@@ -1,13 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-import 'package:story_player/story_player.dart';
-
-const _channel = MethodChannel('dse/files');
-
-/// The app's private files directory, from `MainActivity`.
-Future<Directory> androidFilesDir() async =>
-    Directory((await _channel.invokeMethod<String>('filesDir'))!);
+import 'save_store.dart';
 
 /// One file per pack. A save replaces the old one by rename, so a crash while
 /// writing leaves the previous save intact.

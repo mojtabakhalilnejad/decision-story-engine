@@ -1,6 +1,6 @@
-import 'package:dse_prototype/src/pack_library.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:story_player/story_player.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
