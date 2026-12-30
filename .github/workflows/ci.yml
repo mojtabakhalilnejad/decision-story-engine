@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+  FLUTTER_SHA256: 42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468
+
+jobs:
+  guard:
+    name: No private content
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/check_public.py --self-test
+      - run: python3 tool/check_public.py
+
+  engine:
+    name: Engine and sample packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/story_engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &install_flutter
+        name: Install Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -sSfL --retry 3 -o flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo "${FLUTTER_SHA256}  flutter.tar.xz" | sha256sum -c -
+          tar xJf flutter.tar.xz
+          echo "${RUNNER_TEMP}/flutter/bin" >> "$GITHUB_PATH"
+          "${RUNNER_TEMP}/flutter/bin/flutter" --disable-analytics
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed .
+      - run: dart analyze --fatal-infos
+      - run: dart test
+      - run: dart run story_engine:validate ../../apps/prototype/assets/packs/sample_package
+      - run: dart run story_engine:validate ../../apps/prototype/assets/packs/sample_tea
+
+  app:
+    name: Player and prototype
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *install_flutter
+      - name: Player package
+        working-directory: packages/story_player
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+      - name: Prototype app
+        working-directory: apps/prototype
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test
+
+  apk:
+    name: Release APK limits
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: apps/prototype
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - *install_flutter
+      - name: Build
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --target-platform android-arm,android-arm64
+      - name: At most 20 MB
+        run: |
+          size=$(stat -c %s build/app/outputs/flutter-apk/app-release.apk)
+          echo "APK bytes: $size"
+          test "$size" -le 20000000
+      - name: No network permission
+        run: |
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)
+          permissions=$("$aapt2" dump permissions build/app/outputs/flutter-apk/app-release.apk)
+          echo "$permissions"
+          if grep -q 'android.permission.INTERNET' <<< "$permissions"; then
+            echo "The offline app must not request INTERNET"
+            exit 1
+          fi
